@@ -1,0 +1,145 @@
+DAILY BHARAT - BACKEND AND DATABASE SETUP
+
+CURRENT STATUS
+- PostgreSQL is already integrated into this Express backend using the pg package.
+- The backend reads DATABASE_URL from the root .env file, checks the database on
+  startup, and uses the SQL migration in prisma/migrations/0001_initial.sql.
+- No Prisma client setup is needed; the prisma folder currently contains the SQL
+  migration only.
+- The separate Daily-bharat-main frontend still uses demo/localStorage data. The
+  database will persist API requests, but the frontend must be changed to call
+  this API before its screens use PostgreSQL.
+
+PREREQUISITES
+- Install Node.js (LTS) and PostgreSQL (13 or later), or create a PostgreSQL
+  database with a hosted provider.
+- From PowerShell, run commands in the backend project root.
+
+LOCAL DATABASE SETUP
+1. Start PostgreSQL. Create a database named daily_bharat using pgAdmin, or run
+   this in psql as a PostgreSQL administrator:
+
+   CREATE DATABASE daily_bharat;
+
+2. In the project root, create .env from the example if you do not already have
+   one:
+
+   Copy-Item .env.example .env
+
+   If .env already exists, edit it rather than overwriting it.
+
+3. Set these values in the root .env file. Replace the database username and
+   password with the credentials you created:
+
+   PORT=3000
+   NODE_ENV=development
+   DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5432/daily_bharat
+   JWT_SECRET=YOUR_RANDOM_SECRET_OF_AT_LEAST_32_CHARACTERS
+   FRONTEND_URL=http://localhost:5173
+   PGSSL=false
+
+   Generate a suitable JWT secret with:
+
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+
+   If the database password contains URL-reserved characters, URL-encode those
+   characters in DATABASE_URL. Do not commit .env or share its credentials;
+   .env is already excluded by .gitignore.
+
+4. Install backend dependencies and create the tables:
+
+   npm install
+   npm run db:migrate
+
+5. Create the first super-admin. Temporarily add these values to .env (the
+   password must have at least 12 characters):
+
+   ADMIN_NAME=Your Name
+   ADMIN_EMAIL=admin@example.com
+   ADMIN_PHONE=Your Phone Number
+   ADMIN_PASSWORD=Your-Strong-Unique-Password
+
+   Then run:
+
+   npm run db:create-admin
+
+   Remove the four ADMIN_* entries from .env after the command succeeds. The
+   bootstrap command intentionally refuses to create another super-admin.
+
+6. Start the API:
+
+   npm run dev
+
+   Startup checks the PostgreSQL connection before listening on port 3000. If
+   PostgreSQL is unavailable or DATABASE_URL is invalid, the server will not
+   start successfully.
+
+7. Verify the database-backed health endpoint:
+
+   Invoke-WebRequest http://localhost:3000/api/health
+
+   A successful response includes status "ok" and database "connected". The
+   root /health endpoint checks the database as well.
+
+HOSTED POSTGRESQL
+- Use the provider's connection URL as DATABASE_URL. Keep it private.
+- If the provider requires TLS, set PGSSL=true; otherwise use PGSSL=false.
+- Set FRONTEND_URL to the deployed frontend origin. Multiple allowed origins
+  may be separated by commas.
+- Set NODE_ENV=production and a new, strong JWT_SECRET in the deployment's
+  secret/environment-variable settings. Do not deploy a local .env file.
+
+BACKEND
+- Node.js and Express API
+- Default address: http://localhost:3000
+- API prefix: /api
+- Startup checks PostgreSQL before showing the server as ready.
+- If PostgreSQL is unavailable, startup prints an error and does not start the server.
+
+DATABASE SETUP
+1. Create a PostgreSQL database named daily_bharat.
+2. Put DATABASE_URL and a private JWT_SECRET (32+ characters) in .env.
+3. Run: npm run db:migrate
+4. Set ADMIN_NAME, ADMIN_EMAIL, ADMIN_PHONE and ADMIN_PASSWORD in .env.
+5. Run: npm run db:create-admin
+6. Remove the ADMIN_* values from .env, then run: npm run dev
+
+DATABASE TABLES
+- users: accounts, roles, approval status and password hashes
+- categories: bilingual news categories
+- articles: news content and review/publishing status
+- notifications: messages for newsroom users
+- notification_reads: read status for each user
+
+API ROUTES
+Public:
+- GET /health                       Check server and database
+- GET /api/health                   Check API and database
+- POST /api/auth/register/reporter  Register a reporter
+- POST /api/auth/register/editor    Register an editor
+- POST /api/auth/login              Sign in
+- GET /api/categories               List categories
+- GET /api/articles                 List published articles
+- GET /api/articles/:id             Get a published article
+
+Sign-in required (send Authorization: Bearer <token>):
+- GET /api/auth/me                  Get your account
+- POST /api/auth/logout             Log out
+- GET /api/articles                 List articles allowed for your role
+- POST /api/articles                Create a draft or submit an article
+- PATCH /api/articles/:id           Edit an allowed article
+- GET /api/notifications            List your notifications
+- PATCH /api/notifications/:id/read Mark a notification as read
+- PATCH /api/notifications/read-all Mark all visible notifications as read
+
+Editor or super-admin:
+- POST /api/articles/:id/actions   Review, request changes, approve, reject or publish
+
+Super-admin only:
+- GET /api/users                    List accounts
+- PATCH /api/users/:id/status       Approve or reject an account
+- POST /api/categories              Add a category
+
+NOTE
+The Daily-bharat-main frontend still uses demo data in the browser. It is not yet
+connected to these API routes.

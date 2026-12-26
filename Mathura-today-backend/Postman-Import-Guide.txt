@@ -1,0 +1,23 @@
+MATHURA TODAY BACKEND - POSTMAN IMPORT GUIDE
+
+1. Open Postman.
+2. Click Import.
+3. Select Mathura-Today-Backend.postman_collection.json.
+4. Import Mathura-Today-Backend.postman_environment.json too.
+5. Top-right environment selector: choose "Mathura Today - Local".
+6. Set adminPassword in the environment to the actual admin password.
+7. Start the backend at http://localhost:3000.
+8. Run "Health > API Health" first.
+9. Run "Authentication > Login by Email or Phone".
+   The returned token will be saved automatically in authToken.
+
+When a request needs an ID:
+- The login request saves userId.
+- Article create/get requests save articleId.
+- Notifications list saves notificationId.
+
+If Postman still shows no imported collection:
+- Close and reopen the Import dialog.
+- Click Upload Files and select the collection JSON directly.
+- Do not paste or open the JSON inside the environment dialog.
+- Ensure you select "Import" for collection JSON and "Import" for environment JSON.

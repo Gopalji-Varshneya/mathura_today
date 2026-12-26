@@ -1,0 +1,7 @@
+# Use this workspace to collaborate
+workspace:
+  id: ecaf8728-31d2-4695-8ba8-97897e38a160
+
+localResources:
+  collections:
+    - ../Mathura-today-backend/Mathura-Today-Backend.postman_collection.json
