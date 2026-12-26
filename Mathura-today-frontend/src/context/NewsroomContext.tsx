@@ -38,17 +38,22 @@ const EMPTY_STATE: State = {
 
 export function NewsroomProvider({ children }: NewsroomProviderProps) {
   const [state, setState] = useState<State>(EMPTY_STATE);
+  const [isPublicLoading, setIsPublicLoading] = useState(true);
 
   const refreshPublicData = useCallback(async () => {
-    const [categoryResponse, articleResponse] = await Promise.all([
-      apiRequest<{ categories: NewsCategory[] }>('/categories', {}, false),
-      apiRequest<{ articles: NewsroomArticle[] }>('/articles', {}, false),
-    ]);
-    setState((prev) => ({
-      ...prev,
-      categories: categoryResponse.categories,
-      articles: articleResponse.articles,
-    }));
+    try {
+      const [categoryResponse, articleResponse] = await Promise.all([
+        apiRequest<{ categories: NewsCategory[] }>('/categories', {}, false),
+        apiRequest<{ articles: NewsroomArticle[] }>('/articles', {}, false),
+      ]);
+      setState((prev) => ({
+        ...prev,
+        categories: categoryResponse.categories,
+        articles: articleResponse.articles,
+      }));
+    } finally {
+      setIsPublicLoading(false);
+    }
   }, []);
 
   const refreshAuthenticatedData = useCallback(async (user: NewsroomUser) => {
@@ -292,6 +297,7 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     categories: state.categories,
     notifications: state.notifications,
     currentUser: state.currentUser,
+    isPublicLoading,
     loginWithCredentials,
     logout,
     registerUser,
@@ -312,6 +318,7 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     resetDemoData,
   }), [
     state,
+    isPublicLoading,
     loginWithCredentials,
     logout,
     registerUser,

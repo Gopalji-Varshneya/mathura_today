@@ -11,7 +11,9 @@ const app = express();
 
 app.use(helmet());
 const allowedOrigins = process.env.FRONTEND_URL
-  ? process.env.FRONTEND_URL.split(',').map((origin) => origin.trim())
+  ? process.env.FRONTEND_URL.split(',')
+      .map((origin) => origin.trim().replace(/\/+$/, ''))
+      .filter(Boolean)
   : true;
 app.use(cors({ origin: allowedOrigins }));
 app.use(express.json({ limit: '2mb' }));

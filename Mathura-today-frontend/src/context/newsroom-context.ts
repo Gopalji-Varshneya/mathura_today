@@ -48,6 +48,7 @@ export interface NewsroomContextValue {
   categories: NewsCategory[];
   notifications: NewsroomNotification[];
   currentUser: NewsroomUser | null;
+  isPublicLoading: boolean;
   loginWithCredentials: (email: string, password: string) => Promise<LoginResult>;
   logout: () => Promise<void>;
   registerUser: (

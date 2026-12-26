@@ -5,7 +5,8 @@ import { NewsCard } from '../ui/NewsCard';
 import { SectionHeading } from '../ui/SectionHeading';
 
 interface HeroSectionProps {
-  featuredArticle: NewsArticle;
+  featuredArticle?: NewsArticle;
+  isLoading?: boolean;
   latestArticles: NewsArticle[];
   trendingArticles: NewsArticle[];
   onSelectArticle: (article: NewsArticle) => void;
@@ -17,19 +18,34 @@ interface HeroSectionProps {
  */
 export function HeroSection({
   featuredArticle,
+  isLoading = false,
   latestArticles,
   trendingArticles,
   onSelectArticle,
   onViewAllLatest,
 }: HeroSectionProps) {
-  const { pickText, t } = useLanguage();
+  const { language, pickText, t } = useLanguage();
 
   return (
     <section className="py-5 sm:py-6" aria-label={t.latestNewsTitle}>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left & Center Column: Featured Story + Top Latest Cards */}
         <div className="space-y-5 lg:col-span-8">
-          <NewsCard article={featuredArticle} variant="featured" onSelect={onSelectArticle} />
+          {featuredArticle ? (
+            <NewsCard article={featuredArticle} variant="featured" onSelect={onSelectArticle} />
+          ) : (
+            <div className="rounded-md border border-[#E5E2DA] bg-white p-8 text-center shadow-[0_1px_3px_rgba(37,37,37,0.06)]">
+              <p className="text-sm font-medium text-[#6B6B6B]">
+                {isLoading
+                  ? language === 'hi'
+                    ? 'खबरें लोड हो रही हैं...'
+                    : 'Loading news stories...'
+                  : language === 'hi'
+                    ? 'फ़िलहाल कोई प्रकाशित खबर उपलब्ध नहीं है।'
+                    : 'No published news stories available yet.'}
+              </p>
+            </div>
+          )}
 
           <div>
             <SectionHeading
@@ -64,32 +80,44 @@ export function HeroSection({
               <TrendingUp className="h-4 w-4 text-[#6B6B6B]" />
             </div>
 
-            <ol className="divide-y divide-[#E5E2DA]">
-              {trendingArticles.slice(0, 6).map((article, index) => (
-                <li key={article.id} className="py-3 first:pt-1 last:pb-1">
-                  <button
-                    type="button"
-                    onClick={() => onSelectArticle(article)}
-                    className="group flex w-full items-start gap-3 text-left cursor-pointer"
-                  >
-                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#FDF1F1] font-[Inter,sans-serif] text-xs font-bold text-[#C62828]">
-                      {index + 1}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <span className="text-[11px] font-bold text-[#C62828]">
-                        {pickText(article.categoryLabel)}
+            {trendingArticles.length === 0 ? (
+              <p className="py-4 text-center text-xs text-[#6B6B6B]">
+                {isLoading
+                  ? language === 'hi'
+                    ? 'ट्रेंडिंग खबरें लोड हो रही हैं...'
+                    : 'Loading trending stories...'
+                  : language === 'hi'
+                    ? 'अभी कोई ट्रेंडिंग खबर नहीं है।'
+                    : 'No trending stories yet.'}
+              </p>
+            ) : (
+              <ol className="divide-y divide-[#E5E2DA]">
+                {trendingArticles.slice(0, 6).map((article, index) => (
+                  <li key={article.id} className="py-3 first:pt-1 last:pb-1">
+                    <button
+                      type="button"
+                      onClick={() => onSelectArticle(article)}
+                      className="group flex w-full items-start gap-3 text-left cursor-pointer"
+                    >
+                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#FDF1F1] font-[Inter,sans-serif] text-xs font-bold text-[#C62828]">
+                        {index + 1}
                       </span>
-                      <h3 className="hindi-headline mt-0.5 text-[15px] font-semibold text-[#252525] group-hover:text-[#C62828]">
-                        {pickText(article.title)}
-                      </h3>
-                      <p className="mt-1 text-[11px] text-[#6B6B6B]">
-                        {pickText(article.publishedAt)}
-                      </p>
-                    </div>
-                  </button>
-                </li>
-              ))}
-            </ol>
+                      <div className="min-w-0 flex-1">
+                        <span className="text-[11px] font-bold text-[#C62828]">
+                          {pickText(article.categoryLabel)}
+                        </span>
+                        <h3 className="hindi-headline mt-0.5 text-[15px] font-semibold text-[#252525] group-hover:text-[#C62828]">
+                          {pickText(article.title)}
+                        </h3>
+                        <p className="mt-1 text-[11px] text-[#6B6B6B]">
+                          {pickText(article.publishedAt)}
+                        </p>
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
 
           {/* Editorial Workflow Transparency Box */}

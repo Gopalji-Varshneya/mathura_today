@@ -40,7 +40,7 @@ export function HomePage({
   onSelectArticle,
 }: HomePageProps) {
   const { pickText, t } = useLanguage();
-  const { articles: workflowArticles, categories } = useNewsroom();
+  const { articles: workflowArticles, categories, isPublicLoading } = useNewsroom();
   const trimmedSearch = searchQuery.trim().toLowerCase();
 
   // Merge finally published newsroom articles (approved by Super Admin) at the top of the public feed
@@ -220,7 +220,9 @@ export function HomePage({
     editionFilteredArticles.find((a) => a.isFeatured) ??
     editionFilteredArticles[0] ??
     allPublicArticles[0];
-  const latestArticles = editionFilteredArticles.filter((a) => a.id !== featuredArticle.id);
+  const latestArticles = featuredArticle
+    ? editionFilteredArticles.filter((a) => a.id !== featuredArticle.id)
+    : [];
   const trendingArticles = allPublicArticles.filter((a) => a.isTrending);
   const upAndLocalArticles = allPublicArticles.filter((a) => a.categoryId === 'uttar-pradesh');
   const nationalAndIntlArticles = allPublicArticles
@@ -253,6 +255,7 @@ export function HomePage({
       {/* Hero: Featured + Latest + Trending */}
       <HeroSection
         featuredArticle={featuredArticle}
+        isLoading={isPublicLoading}
         latestArticles={latestArticles}
         trendingArticles={trendingArticles}
         onSelectArticle={onSelectArticle}
