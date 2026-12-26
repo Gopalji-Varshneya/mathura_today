@@ -21,6 +21,15 @@ app.use(rateLimit({
   limit: 100,
 }));
 
+app.get('/', (_req, res) => {
+  res.json({
+    name: 'Mathura Today API',
+    status: 'running',
+    health: '/health',
+    api: '/api',
+  });
+});
+
 app.get('/health', async (_req, res, next) => {
   try {
     await query('SELECT 1');
