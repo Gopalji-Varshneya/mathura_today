@@ -2,10 +2,10 @@ import type { Language } from '../types/news';
 
 export const UI_TRANSLATIONS = {
   hi: {
-    brandName: 'DAILY BHARAT',
-    tagline: 'आपकी खबर, आपकी आवाज़',
+    brandName: 'MATHURA TODAY',
+    tagline: 'सत्य की आवाज़, ब्रज का विश्वास',
     epaperBadge: 'ई-पेपर',
-    pageTitle: 'Daily Bharat | आपकी खबर, आपकी आवाज़',
+    pageTitle: 'Mathura Today | सत्य की आवाज़, ब्रज का विश्वास',
     editionPrefix: 'संस्करण:',
     selectEditionLabel: 'संस्करण चुनें',
     aboutUs: 'हमारे बारे में',
@@ -43,7 +43,7 @@ export const UI_TRANSLATIONS = {
     trustedJournalismTag: 'विश्वसनीय पत्रकारिता',
     trustedJournalismHeading: 'हर खबर संपादकीय जांच के बाद ही प्रकाशित होती है',
     trustedJournalismBody:
-      'डेली भारत पर प्रत्येक समाचार संवाददाता द्वारा भेजे जाने के बाद संपादक और मुख्य संपादक की समीक्षा से होकर गुजरता है।',
+      'मथुरा टुडे पर प्रत्येक समाचार संवाददाता द्वारा भेजे जाने के बाद संपादक और मुख्य संपादक की समीक्षा से होकर गुजरता है।',
     upSectionTitle: 'उत्तर प्रदेश और स्थानीय खबरें',
     upSectionSubtitle: 'लखनऊ, वाराणसी, प्रयागराज, कानपुर और दिल्ली-एनसीआर के ताज़ा समाचार',
     nationalSectionTitle: 'देश और विदेश',
@@ -62,7 +62,7 @@ export const UI_TRANSLATIONS = {
     photosUnit: 'फोटो',
     prevPhoto: 'पिछली तस्वीर',
     nextPhoto: 'अगली तस्वीर',
-    newsroomCalloutTitle: 'डेली भारत न्यूज़रूम नेटवर्क',
+    newsroomCalloutTitle: 'मथुरा टुडे न्यूज़रूम नेटवर्क',
     newsroomCalloutSubtitle: 'स्थानीय पत्रकारिता से जुड़ें और अपने क्षेत्र की आवाज़ बनें',
     newsroomCalloutBody:
       'रिपोर्टर, संपादक और मुख्य संपादक के लिए एकीकृत न्यूज़रूम प्रणाली अगले चरण में जोड़ी जा रही है, जहाँ समाचार लेखन, फोटो/वीडियो अपलोड और संपादकीय अनुमोदन एक ही वेबसाइट के भीतर उपलब्ध होगा।',
@@ -79,7 +79,7 @@ export const UI_TRANSLATIONS = {
     activeEditionPrefix: 'सक्रिय संस्करण:',
     viewAllEditions: 'सभी संस्करण देखें',
     footerAbout:
-      'डेली भारत एक निष्पक्ष और विश्वसनीय हिंदी समाचार पोर्टल है, जो देश, उत्तर प्रदेश, राजनीति, शिक्षा, खेल, व्यापार और तकनीक की सटीक खबरें आप तक पहुंचाता है।',
+      'मथुरा टुडे एक निष्पक्ष और विश्वसनीय हिंदी समाचार पोर्टल है, जो मथुरा, ब्रज, उत्तर प्रदेश, देश, राजनीति, शिक्षा, खेल, व्यापार और तकनीक की सटीक खबरें आप तक पहुंचाता है।',
     footerCategoriesHeading: 'प्रमुख श्रेणियां',
     footerOrgHeading: 'संस्थान एवं पोर्टल',
     footerAboutLink: 'हमारे बारे में (About Us)',
@@ -88,8 +88,8 @@ export const UI_TRANSLATIONS = {
     footerRegisterLink: 'रिपोर्टर / संपादक पंजीकरण',
     footerOfficeHeading: 'संपादकीय कार्यालय',
     footerAddress: 'हज़रतगंज प्रेस कॉम्प्लेक्स, लखनऊ, उत्तर प्रदेश - 226001',
-    footerCopyright: (year: number) => `© ${year} Daily Bharat (डेली भारत). सर्वाधिकार सुरक्षित।`,
-    footerMotto: 'विश्वसनीय हिंदी पत्रकारिता • आपकी खबर, आपकी आवाज़',
+    footerCopyright: (year: number) => `© ${year} Mathura Today (मथुरा टुडे). सर्वाधिकार सुरक्षित।`,
+    footerMotto: 'विश्वसनीय हिंदी पत्रकारिता • सत्य की आवाज़, ब्रज का विश्वास',
     returnHome: 'मुख्य पृष्ठ पर लौटें',
     phase2Badge: 'Phase 2 में प्रस्तावित',
     notFoundBadge: '404 — पृष्ठ नहीं मिला',
@@ -105,27 +105,27 @@ export const UI_TRANSLATIONS = {
           'नए रिपोर्टर और संपादक के पंजीकरण तथा सुपर एडमिन द्वारा स्वीकृति (Approval) की प्रक्रिया चरण 2 (Phase 2) में जोड़ी जाएगी।',
       },
       about: {
-        title: 'हमारे बारे में — Daily Bharat',
+        title: 'हमारे बारे में — Mathura Today',
         description:
-          'Daily Bharat (आपकी खबर, आपकी आवाज़) एक स्वतंत्र हिंदी समाचार मंच है। विस्तृत संपादकीय परिचय पृष्ठ अगले चरण में जोड़ा जाएगा।',
+          'Mathura Today (सत्य की आवाज़, ब्रज का विश्वास) एक स्वतंत्र हिंदी समाचार मंच है। विस्तृत संपादकीय परिचय पृष्ठ अगले चरण में जोड़ा जाएगा।',
       },
       contact: {
         title: 'संपर्क करें — संपादकीय कार्यालय',
         description:
-          'समाचार भेजने, सुझाव देने या विज्ञापन संपर्क के लिए पूर्ण संपर्क पृष्ठ अगले चरण में सक्रिय किया जाएगा। ईमेल: newsdesk@dailybharat.in',
+          'समाचार भेजने, सुझाव देने या विज्ञापन संपर्क के लिए पूर्ण संपर्क पृष्ठ अगले चरण में सक्रिय किया जाएगा। ईमेल: newsdesk@mathuratoday.in',
       },
       notFound: {
         title: 'पृष्ठ उपलब्ध नहीं है',
         description:
-          'आप जिस पृष्ठ को खोज रहे हैं वह अभी उपलब्ध नहीं है। कृपया डेली भारत के मुख्य पृष्ठ पर वापस जाएं।',
+          'आप जिस पृष्ठ को खोज रहे हैं वह अभी उपलब्ध नहीं है। कृपया मथुरा टुडे के मुख्य पृष्ठ पर वापस जाएं।',
       },
     },
   },
   en: {
-    brandName: 'DAILY BHARAT',
-    tagline: 'Your News, Your Voice',
+    brandName: 'MATHURA TODAY',
+    tagline: 'Voice of Truth, Trust of Braj',
     epaperBadge: 'E-PAPER',
-    pageTitle: 'Daily Bharat | Your News, Your Voice',
+    pageTitle: 'Mathura Today | Voice of Truth, Trust of Braj',
     editionPrefix: 'Edition:',
     selectEditionLabel: 'Select Edition',
     aboutUs: 'About Us',
@@ -163,7 +163,7 @@ export const UI_TRANSLATIONS = {
     trustedJournalismTag: 'Trusted Journalism',
     trustedJournalismHeading: 'Every report is published only after editorial verification',
     trustedJournalismBody:
-      'At Daily Bharat, every story filed by a reporter goes through careful review by Editors and the Super Admin before publication.',
+      'At Mathura Today, every story filed by a reporter goes through careful review by Editors and the Super Admin before publication.',
     upSectionTitle: 'Uttar Pradesh & Local News',
     upSectionSubtitle: 'Latest updates from Lucknow, Varanasi, Prayagraj, Kanpur, and Delhi-NCR',
     nationalSectionTitle: 'National & International',
@@ -182,7 +182,7 @@ export const UI_TRANSLATIONS = {
     photosUnit: 'Photos',
     prevPhoto: 'Previous photo',
     nextPhoto: 'Next photo',
-    newsroomCalloutTitle: 'Daily Bharat Newsroom Network',
+    newsroomCalloutTitle: 'Mathura Today Newsroom Network',
     newsroomCalloutSubtitle: 'Join local journalism and become the voice of your region',
     newsroomCalloutBody:
       'An integrated newsroom workflow for Reporters, Editors, and Super Admins is scheduled for the next phase—bringing article drafting, photo/video uploads, and editorial approvals into one unified portal.',
@@ -199,7 +199,7 @@ export const UI_TRANSLATIONS = {
     activeEditionPrefix: 'Active Edition:',
     viewAllEditions: 'Show All Editions',
     footerAbout:
-      'Daily Bharat is an independent and credible bilingual Hindi-English news portal delivering accurate coverage across India, Uttar Pradesh, politics, education, sports, business, and technology.',
+      'Mathura Today is an independent and credible bilingual Hindi-English news portal delivering accurate coverage across Mathura, Braj, Uttar Pradesh, India, politics, education, sports, business, and technology.',
     footerCategoriesHeading: 'Top Categories',
     footerOrgHeading: 'Organization & Portal',
     footerAboutLink: 'About Us',
@@ -208,8 +208,8 @@ export const UI_TRANSLATIONS = {
     footerRegisterLink: 'Reporter / Editor Registration',
     footerOfficeHeading: 'Editorial Office',
     footerAddress: 'Hazratganj Press Complex, Lucknow, Uttar Pradesh - 226001',
-    footerCopyright: (year: number) => `© ${year} Daily Bharat. All rights reserved.`,
-    footerMotto: 'Credible Journalism • Your News, Your Voice',
+    footerCopyright: (year: number) => `© ${year} Mathura Today. All rights reserved.`,
+    footerMotto: 'Credible Journalism • Voice of Truth, Trust of Braj',
     returnHome: 'Return to Homepage',
     phase2Badge: 'Planned for Phase 2',
     notFoundBadge: '404 — Page Not Found',
@@ -225,19 +225,19 @@ export const UI_TRANSLATIONS = {
           'New Reporter and Editor sign-up along with Super Admin registration approval workflows will be added in Phase 2.',
       },
       about: {
-        title: 'About Us — Daily Bharat',
+        title: 'About Us — Mathura Today',
         description:
-          'Daily Bharat (Your News, Your Voice) is an independent Indian news platform. The full editorial About Us page will be added in the next phase.',
+          'Mathura Today (Voice of Truth, Trust of Braj) is an independent Indian news platform. The full editorial About Us page will be added in the next phase.',
       },
       contact: {
         title: 'Contact Us — Editorial Desk',
         description:
-          'The full contact form for news tips, reader feedback, and editorial inquiries will be activated in the next phase. Email: newsdesk@dailybharat.in',
+          'The full contact form for news tips, reader feedback, and editorial inquiries will be activated in the next phase. Email: newsdesk@mathuratoday.in',
       },
       notFound: {
         title: 'Page Not Available',
         description:
-          'The page you are looking for is not available right now. Please return to the Daily Bharat homepage.',
+          'The page you are looking for is not available right now. Please return to the Mathura Today homepage.',
       },
     },
   },

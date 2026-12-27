@@ -1,4 +1,4 @@
-import { ArrowLeft, Newspaper } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/language-context';
@@ -11,7 +11,7 @@ interface AuthCardShellProps {
 }
 
 /**
- * Shared editorial auth card shell displaying Daily Bharat masthead, tagline,
+ * Shared editorial auth card shell displaying Mathura Today masthead, tagline,
  * heading, main form body, and return-to-home navigation.
  */
 export function AuthCardShell({
@@ -31,16 +31,13 @@ export function AuthCardShell({
         {/* Brand Masthead Strip */}
         <div className="border-b border-[#E5E2DA] bg-[#FAFAF8] px-5 py-5 sm:px-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link to="/" className="flex items-center gap-2.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded bg-[#C62828] text-white">
-                <Newspaper className="h-5 w-5" />
-              </span>
-              <div>
-                <span className="font-[Inter,sans-serif] text-xl font-extrabold tracking-tight text-[#C62828]">
-                  {t.brandName}
-                </span>
-                <p className="text-xs font-semibold text-[#4A4A4A]">{t.tagline}</p>
-              </div>
+            <Link to="/" className="flex flex-col">
+              <img
+                src="/images/mathura-today-logo.png"
+                alt={t.brandName}
+                className="h-11 w-auto self-start object-contain"
+              />
+              <p className="mt-1 text-xs font-semibold text-[#4A4A4A]">{t.tagline}</p>
             </Link>
 
             <Link

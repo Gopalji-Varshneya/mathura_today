@@ -24,7 +24,7 @@ export function ArticleReaderModal({ article, onClose }: ArticleReaderModalProps
 
   const handleShare = async () => {
     try {
-      await navigator.clipboard.writeText(`${title} — Daily Bharat`);
+      await navigator.clipboard.writeText(`${title} — Mathura Today`);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {

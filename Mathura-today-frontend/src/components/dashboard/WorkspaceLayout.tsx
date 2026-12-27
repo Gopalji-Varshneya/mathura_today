@@ -3,7 +3,6 @@ import {
   ExternalLink,
   LogOut,
   Menu,
-  Newspaper,
   RotateCcw,
   X,
 } from 'lucide-react';
@@ -84,12 +83,14 @@ export function WorkspaceLayout({
       >
         <div className="flex items-center justify-between border-b border-[#E5E2DA] px-4 py-4">
           <Link to="/" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded bg-[#C62828] text-white">
-              <Newspaper className="h-5 w-5" />
-            </span>
+            <img
+              src="/images/mathura-today-icon.png"
+              alt="Mathura Today"
+              className="h-9 w-9 shrink-0 rounded object-contain"
+            />
             <div>
               <span className="block font-[Inter,sans-serif] text-base font-extrabold tracking-tight text-[#C62828]">
-                DAILY BHARAT
+                MATHURA TODAY
               </span>
               <span className="block text-[11px] font-semibold text-[#595959]">
                 {workspaceTitle}

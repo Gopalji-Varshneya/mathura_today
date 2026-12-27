@@ -1,4 +1,4 @@
-import { Mail, MapPin, Newspaper, Phone } from 'lucide-react';
+import { Mail, MapPin, Phone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/language-context';
 import { useNewsroom } from '../../context/newsroom-context';
@@ -30,18 +30,15 @@ export function Footer({ onSelectCategory }: FooterProps) {
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {/* Brand Column */}
           <div>
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded bg-[#C62828] text-white">
-                <Newspaper className="h-5 w-5" />
-              </span>
-              <div>
-                <span className="font-[Inter,sans-serif] text-lg font-extrabold tracking-tight text-white">
-                  {t.brandName}
-                </span>
-                <p className="text-xs font-medium text-[#D0CCC2]">{t.tagline}</p>
-              </div>
-            </div>
-            <p className="mt-3 text-xs leading-relaxed text-[#B8B4AC]">{t.footerAbout}</p>
+            <Link to="/" onClick={() => handleCategoryJump('all')} className="inline-block">
+              <img
+                src="/images/mathura-today-logo.png"
+                alt={t.brandName}
+                className="h-12 w-auto object-contain"
+              />
+            </Link>
+            <p className="mt-2 text-xs font-semibold text-white">{t.tagline}</p>
+            <p className="mt-2 text-xs leading-relaxed text-[#B8B4AC]">{t.footerAbout}</p>
           </div>
 
           {/* Categories Column */}
@@ -104,7 +101,7 @@ export function Footer({ onSelectCategory }: FooterProps) {
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="h-4 w-4 shrink-0 text-[#C62828]" />
-                <span className="font-[Inter,sans-serif]">newsdesk@dailybharat.in</span>
+                <span className="font-[Inter,sans-serif]">newsdesk@mathuratoday.in</span>
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="h-4 w-4 shrink-0 text-[#C62828]" />

@@ -111,7 +111,7 @@ export function EditorRegisterPage() {
       subtitle={
         isHi
           ? 'समाचार समीक्षा, संपादन और संपादकीय अनुमोदन डेस्क के लिए आवेदन करें।'
-          : 'Apply to join the Daily Bharat editorial review and newsroom desk.'
+          : 'Apply to join the Mathura Today editorial review and newsroom desk.'
       }
     >
       {submittedEmail ? (
@@ -210,7 +210,7 @@ export function EditorRegisterPage() {
             <input
               id="ed-email"
               type="email"
-              placeholder="editor@dailybharat.in"
+              placeholder="editor@mathuratoday.in"
               aria-invalid={Boolean(errors.email)}
               {...register('email')}
               className={inputClass(Boolean(errors.email))}

@@ -1,4 +1,4 @@
-import { LayoutDashboard, Menu, Newspaper, Search, UserCheck, X } from 'lucide-react';
+import { LayoutDashboard, Menu, Search, UserCheck, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/language-context';
@@ -64,21 +64,20 @@ export function Header({
           <Link
             to="/"
             onClick={() => handleCategoryClick('all')}
-            className="flex min-w-0 items-center gap-2 sm:gap-2.5"
+            className="flex min-w-0 items-center gap-2 sm:gap-3"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-[#C62828] text-white sm:h-11 sm:w-11">
-              <Newspaper className="h-5 w-5 sm:h-6 sm:w-6" />
-            </span>
-            <div className="min-w-0">
-              <div className="flex items-baseline gap-2">
-                <span className="truncate font-[Inter,sans-serif] text-base font-extrabold tracking-tight text-[#C62828] sm:text-2xl">
-                  {t.brandName}
-                </span>
+            <div className="flex min-w-0 flex-col">
+              <div className="flex items-center gap-2">
+                <img
+                  src="/images/mathura-today-logo.png"
+                  alt={t.brandName}
+                  className="h-9 w-auto shrink-0 object-contain sm:h-12"
+                />
                 <span className="hidden rounded bg-[#FDF1F1] px-1.5 py-0.5 text-[10px] font-bold text-[#C62828] sm:inline-block">
                   {t.epaperBadge}
                 </span>
               </div>
-              <p className="truncate text-[11px] font-semibold text-[#4A4A4A] sm:text-[13px]">
+              <p className="mt-0.5 truncate text-[10px] font-semibold text-[#4A4A4A] sm:text-xs">
                 {t.tagline}
               </p>
             </div>

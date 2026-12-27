@@ -77,7 +77,7 @@ export function ForgotPasswordPage() {
               id="forgot-email"
               type="email"
               autoComplete="email"
-              placeholder="name@dailybharat.in"
+              placeholder="name@mathuratoday.in"
               aria-invalid={Boolean(errors.email)}
               {...register('email')}
               className={`w-full rounded-md border bg-white py-2.5 pl-10 pr-3.5 text-sm text-[#252525] placeholder:text-[#7A7A7A] focus:outline-none ${

@@ -119,7 +119,7 @@ export function ReporterRegisterPage() {
       subtitle={
         isHi
           ? 'अपने शहर और राज्य से ग्राउंड रिपोर्टिंग व समाचार भेजने के लिए आवेदन करें।'
-          : 'Apply to join Daily Bharat as a regional or beat News Reporter.'
+          : 'Apply to join Mathura Today as a regional or beat News Reporter.'
       }
     >
       {submittedEmail ? (
@@ -218,7 +218,7 @@ export function ReporterRegisterPage() {
             <input
               id="rep-email"
               type="email"
-              placeholder="reporter@dailybharat.in"
+              placeholder="reporter@mathuratoday.in"
               aria-invalid={Boolean(errors.email)}
               {...register('email')}
               className={inputClass(Boolean(errors.email))}

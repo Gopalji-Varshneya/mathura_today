@@ -107,7 +107,7 @@ export function LoginPage() {
   return (
     <AuthCardShell
       maxWidth="md"
-      title={isHi ? 'डेली भारत न्यूज़रूम लॉगिन' : 'Daily Bharat Newsroom Login'}
+      title={isHi ? 'मथुरा टुडे न्यूज़रूम लॉगिन' : 'Mathura Today Newsroom Login'}
       subtitle={
         isHi
           ? 'अपने पंजीकृत ईमेल और पासवर्ड से लॉगिन करें। आपकी भूमिका और स्वीकृति स्थिति के अनुसार आपको सही कार्यक्षेत्र में भेजा जाएगा।'
@@ -150,7 +150,7 @@ export function LoginPage() {
               id="login-email"
               type="text"
               autoComplete="username"
-              placeholder="name@dailybharat.in / +919876543210"
+              placeholder="name@mathuratoday.in / +919876543210"
               aria-invalid={Boolean(errors.email)}
               {...register('email')}
               className={`w-full rounded-md border bg-white py-2.5 pl-10 pr-3.5 text-sm text-[#252525] placeholder:text-[#7A7A7A] focus:outline-none ${

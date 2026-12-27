@@ -494,7 +494,7 @@ export function SuperAdminDashboard() {
                         onClick={() => {
                           superAdminApproveAndPublish(art.id);
                           showToast(
-                            `"${art.headline}" स्वीकृत होकर Daily Bharat मुख्य वेबसाइट पर प्रकाशित हो गया!`,
+                            `"${art.headline}" स्वीकृत होकर Mathura Today मुख्य वेबसाइट पर प्रकाशित हो गया!`,
                           );
                         }}
                       >
