@@ -39,13 +39,13 @@ const registrationSchema = z.object({
 const emailOtpSchema = z.object({ email: z.string().trim().email().max(254) });
 
 const loginSchema = z.object({
-  email: z.string().trim().min(1).max(254).optional(),
-  phone: z.string().trim().min(1).max(32).optional(),
-  identifier: z.string().trim().min(1).max(254).optional(),
+  email: z.string().trim().max(254).optional(),
+  phone: z.string().trim().max(32).optional(),
+  identifier: z.string().trim().max(254).optional(),
   password: z.string().min(1).max(128),
   rememberMe: z.boolean().optional().default(false),
 }).refine(
-  (data) => data.email || data.phone || data.identifier,
+  (data) => Boolean(data.email || data.phone || data.identifier),
   { message: 'Email or phone is required.', path: ['identifier'] },
 );
 

@@ -135,8 +135,10 @@ export function EditorRegisterPage() {
       }
     >
       {showSuccessToast ? (
-        <div role="status" aria-live="polite" className="fixed left-1/2 top-5 z-[100] -translate-x-1/2 rounded-lg border border-emerald-300 bg-emerald-600 px-6 py-3 text-center font-semibold text-white shadow-xl">
-          {isHi ? 'अनुरोध भेज दिया गया!' : 'Request sent!'}
+        <div role="status" aria-live="polite" className="fixed left-1/2 top-5 z-[100] max-w-md -translate-x-1/2 rounded-lg border border-emerald-300 bg-emerald-600 px-6 py-3 text-center text-sm font-semibold text-white shadow-xl">
+          {isHi
+            ? 'अनुरोध भेज दिया गया! आवेदन स्वीकृत होने पर आपको ईमेल प्राप्त होगा।'
+            : 'Request sent! You will receive an email when your application is accepted.'}
         </div>
       ) : null}
       {submittedEmail ? (
@@ -156,8 +158,8 @@ export function EditorRegisterPage() {
 
             <p className="mt-2 text-xs text-[#4A4A4A]">
               {isHi
-                ? `आवेदन ईमेल: ${submittedEmail} — Super Admin Workspace के "Registration Requests → Editor Requests" टैब में अब यह आवेदन स्वीकृति के लिए दिखाई देगा।`
-                : `Registered email: ${submittedEmail}. This request is now visible in the Super Admin Workspace under Registration Requests → Editor Requests.`}
+                ? `आवेदन ईमेल: ${submittedEmail} — आवेदन स्वीकृत होने पर आपको ईमेल प्राप्त होगा। Super Admin Workspace के "Registration Requests → Editor Requests" टैब में अब यह आवेदन स्वीकृति के लिए दिखाई देगा।`
+                : `Registered email: ${submittedEmail}. You will receive an email when your application is accepted. This request is now visible in the Super Admin Workspace under Registration Requests → Editor Requests.`}
             </p>
           </div>
 

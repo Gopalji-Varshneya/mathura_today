@@ -69,7 +69,9 @@ const login = asyncHandler(async (req, res) => {
 
   const user = userModel.toUser(row);
   if (user.status === 'pending') {
-    throw new AppError(403, 'Your registration is awaiting administrator approval.', 'PENDING_APPROVAL');
+    const error = new AppError(403, 'Your registration is awaiting administrator approval.', 'PENDING_APPROVAL');
+    error.details = { user };
+    throw error;
   }
   if (user.status === 'rejected') {
     const error = new AppError(403, user.rejectionReason || 'Your registration was rejected.', 'REGISTRATION_REJECTED');

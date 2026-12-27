@@ -25,14 +25,14 @@ async function findByEmail(email, client = { query }) {
 
 async function findByPhone(phone, client = { query }) {
   const digits = phone.replace(/\D/g, '');
-  const candidates = [
-    phone,
-    digits,
-    digits.length === 10 ? `+91${digits}` : phone,
-  ];
+  if (!digits) return null;
+  const local10 = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+  const digitCandidates = Array.from(
+    new Set([digits, local10, local10.length === 10 ? `91${local10}` : digits]),
+  );
   const result = await client.query(
-    'SELECT * FROM users WHERE phone = ANY($1::text[]) LIMIT 1',
-    [Array.from(new Set(candidates))],
+    "SELECT * FROM users WHERE regexp_replace(phone, '\\D', '', 'g') = ANY($1::text[]) LIMIT 1",
+    [digitCandidates],
   );
   return result.rows[0] || null;
 }
