@@ -34,7 +34,7 @@ export function EditorRegisterPage() {
 
   useEffect(() => {
     if (!showSuccessToast) return;
-    const timer = window.setTimeout(() => setShowSuccessToast(false), 4000);
+    const timer = window.setTimeout(() => setShowSuccessToast(false), 5000);
     return () => window.clearTimeout(timer);
   }, [showSuccessToast]);
 
