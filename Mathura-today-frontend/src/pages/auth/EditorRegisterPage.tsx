@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, CheckCircle2, FilePenLine, Upload, X } from 'lucide-react';
-import { useMemo, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { AuthCardShell } from '../../components/auth/AuthCardShell';
@@ -22,13 +22,21 @@ import {
 export function EditorRegisterPage() {
   const { language } = useLanguage();
   const isHi = language === 'hi';
-  const { registerUser } = useNewsroom();
+  const { registerUser, sendRegistrationOtp } = useNewsroom();
 
   const [photoDataUrl, setPhotoDataUrl] = useState<string>('');
   const [photoName, setPhotoName] = useState<string>('');
   const [photoError, setPhotoError] = useState<string>('');
   const [serverError, setServerError] = useState<string>('');
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
+  const [otpRequestedFor, setOtpRequestedFor] = useState<string>('');
+  const [showSuccessToast, setShowSuccessToast] = useState(false);
+
+  useEffect(() => {
+    if (!showSuccessToast) return;
+    const timer = window.setTimeout(() => setShowSuccessToast(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [showSuccessToast]);
 
   const schema = useMemo(() => createEditorRegisterSchema(language), [language]);
 
@@ -46,6 +54,7 @@ export function EditorRegisterPage() {
       password: '',
       confirmPassword: '',
       bio: '',
+      otp: '',
     },
   });
 
@@ -82,6 +91,15 @@ export function EditorRegisterPage() {
 
   const onSubmit = async (values: EditorRegisterValues) => {
     setServerError('');
+    if (otpRequestedFor.toLowerCase() !== values.email.trim().toLowerCase()) {
+      const otpResult = await sendRegistrationOtp(values.email);
+      if (!otpResult.ok) {
+        setServerError(otpResult.message);
+        return;
+      }
+      setOtpRequestedFor(values.email.trim());
+      return;
+    }
     const result = await registerUser({
       fullName: values.fullName,
       email: values.email,
@@ -90,6 +108,7 @@ export function EditorRegisterPage() {
       role: 'editor',
       profileImage: photoDataUrl || undefined,
       bio: values.bio,
+      otp: values.otp,
     });
 
     if (!result.ok) {
@@ -98,6 +117,7 @@ export function EditorRegisterPage() {
     }
 
     setSubmittedEmail(result.user.email);
+    setShowSuccessToast(true);
   };
 
   const inputClass = (hasError: boolean) =>
@@ -114,6 +134,11 @@ export function EditorRegisterPage() {
           : 'Apply to join the Mathura Today editorial review and newsroom desk.'
       }
     >
+      {showSuccessToast ? (
+        <div role="status" aria-live="polite" className="fixed left-1/2 top-5 z-[100] -translate-x-1/2 rounded-lg border border-emerald-300 bg-emerald-600 px-6 py-3 text-center font-semibold text-white shadow-xl">
+          {isHi ? 'अनुरोध भेज दिया गया!' : 'Request sent!'}
+        </div>
+      ) : null}
       {submittedEmail ? (
         <div className="space-y-5">
           <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-5 sm:p-6">
@@ -147,6 +172,7 @@ export function EditorRegisterPage() {
               variant="outline"
               onClick={() => {
                 setSubmittedEmail(null);
+                setOtpRequestedFor('');
                 handleClearPhoto();
                 reset();
               }}
@@ -318,9 +344,18 @@ export function EditorRegisterPage() {
             />
           </FormField>
 
+          {otpRequestedFor ? (
+            <FormField id="ed-otp" label={isHi ? 'ईमेल सत्यापन कोड' : 'Email verification code'} required>
+              <input id="ed-otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit code" {...register('otp')} className={inputClass(false)} />
+              <p className="mt-1 text-xs text-[#4A4A4A]">{isHi ? `${otpRequestedFor} पर भेजा गया कोड दर्ज करें` : `Enter the code sent to ${otpRequestedFor}`}</p>
+              <button type="button" onClick={async () => { const result = await sendRegistrationOtp(otpRequestedFor); if (!result.ok) setServerError(result.message); else setServerError(''); }} className="mt-1 text-xs font-semibold text-[#C62828] hover:underline">
+                {isHi ? 'कोड दोबारा भेजें' : 'Resend code'}
+              </button>
+            </FormField>
+          ) : null}
           <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
             <FilePenLine className="h-4 w-4" />
-            <span>{isHi ? 'Editor पंजीकरण अनुरोध भेजें' : 'Submit Editor Registration'}</span>
+            <span>{otpRequestedFor ? (isHi ? 'कोड सत्यापित करें और आवेदन भेजें' : 'Verify Code and Submit Registration') : (isHi ? 'ईमेल कोड भेजें' : 'Send Email Verification Code')}</span>
           </Button>
         </form>
       )}

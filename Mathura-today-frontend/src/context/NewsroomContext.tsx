@@ -156,6 +156,21 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     }
   }, []);
 
+  const sendRegistrationOtp = useCallback(async (email: string) => {
+    try {
+      await apiRequest('/auth/register/email-otp', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }, false);
+      return { ok: true as const };
+    } catch (error) {
+      return {
+        ok: false as const,
+        message: error instanceof Error ? error.message : 'Could not send verification code.',
+      };
+    }
+  }, []);
+
   const approveRegistration = useCallback(async (userId: string) => {
     await apiRequest(`/users/${userId}/status`, {
       method: 'PATCH',
@@ -301,6 +316,7 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     loginWithCredentials,
     logout,
     registerUser,
+    sendRegistrationOtp,
     approveRegistration,
     rejectRegistration,
     setUserAccountStatus,
@@ -322,6 +338,7 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     loginWithCredentials,
     logout,
     registerUser,
+    sendRegistrationOtp,
     approveRegistration,
     rejectRegistration,
     setUserAccountStatus,

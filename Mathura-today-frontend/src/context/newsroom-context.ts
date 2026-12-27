@@ -26,6 +26,7 @@ export interface RegisterPayload {
   state?: string;
   profileImage?: string;
   bio?: string;
+  otp: string;
 }
 
 export interface ArticleUpsertPayload {
@@ -54,6 +55,7 @@ export interface NewsroomContextValue {
   registerUser: (
     payload: RegisterPayload,
   ) => Promise<{ ok: true; user: NewsroomUser } | { ok: false; message: string }>;
+  sendRegistrationOtp: (email: string) => Promise<{ ok: true } | { ok: false; message: string }>;
   approveRegistration: (userId: string) => Promise<void>;
   rejectRegistration: (userId: string, reason?: string) => Promise<void>;
   setUserAccountStatus: (userId: string, status: AccountStatus) => Promise<void>;

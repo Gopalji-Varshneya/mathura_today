@@ -5,6 +5,7 @@ const INDIAN_PHONE_REGEX = /^(\+91[\s-]?)?[6-9]\d{9}$/;
 
 function baseIdentityFields(isHi: boolean) {
   return {
+    otp: z.string().regex(/^\d{0,6}$/),
     fullName: z
       .string()
       .trim()

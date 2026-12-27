@@ -33,7 +33,10 @@ const registrationSchema = z.object({
   state: z.string().trim().min(2).max(120).optional(),
   profileImage: z.string().max(1_500_000).optional(),
   bio: z.string().trim().min(20).max(400),
+  otp: z.string().regex(/^\d{6}$/),
 });
+
+const emailOtpSchema = z.object({ email: z.string().trim().email().max(254) });
 
 const loginSchema = z.object({
   email: z.string().trim().min(1).max(254).optional(),
@@ -112,6 +115,7 @@ module.exports = {
   workflowStatuses,
   categoryIds,
   registrationSchema,
+  emailOtpSchema,
   loginSchema,
   articleSchema,
   articlePatchSchema,
