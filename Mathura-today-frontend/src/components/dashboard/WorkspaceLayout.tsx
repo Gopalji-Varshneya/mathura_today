@@ -84,7 +84,7 @@ export function WorkspaceLayout({
         <div className="flex items-center justify-between border-b border-[#E5E2DA] px-4 py-4">
           <Link to="/" className="flex items-center gap-2.5">
             <img
-              src="/images/mathura-today-icon.png"
+              src="/images/mathura-today-icon.webp"
               alt="Mathura Today"
               className="h-9 w-9 shrink-0 rounded object-contain"
             />

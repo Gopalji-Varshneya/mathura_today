@@ -69,7 +69,7 @@ export function Header({
             <div className="flex min-w-0 flex-col">
               <div className="flex items-center gap-2">
                 <img
-                  src="/images/mathura-today-logo.png"
+                  src="/images/mathura-today-logo.webp"
                   alt={t.brandName}
                   className="h-9 w-auto shrink-0 object-contain sm:h-12"
                 />

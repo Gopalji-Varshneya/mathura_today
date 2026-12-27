@@ -32,7 +32,7 @@ export function Footer({ onSelectCategory }: FooterProps) {
           <div>
             <Link to="/" onClick={() => handleCategoryJump('all')} className="inline-block">
               <img
-                src="/images/mathura-today-logo.png"
+                src="/images/mathura-today-logo.webp"
                 alt={t.brandName}
                 className="h-12 w-auto object-contain"
               />

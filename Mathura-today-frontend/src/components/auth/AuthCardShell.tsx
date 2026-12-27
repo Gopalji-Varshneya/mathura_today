@@ -33,7 +33,7 @@ export function AuthCardShell({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link to="/" className="flex flex-col">
               <img
-                src="/images/mathura-today-logo.png"
+                src="/images/mathura-today-logo.webp"
                 alt={t.brandName}
                 className="h-11 w-auto self-start object-contain"
               />
