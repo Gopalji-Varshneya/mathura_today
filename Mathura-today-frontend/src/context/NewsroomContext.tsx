@@ -201,8 +201,13 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
   const saveArticle = useCallback(async (
     payload: ArticleUpsertPayload,
     targetStatus: WorkflowStatus,
-  ): Promise<NewsroomArticle | null> => {
-    if (!state.currentUser) return null;
+  ): Promise<{ ok: true; article: NewsroomArticle } | { ok: false; message: string }> => {
+    if (!state.currentUser) {
+      return {
+        ok: false,
+        message: 'कृपया पहले लॉगिन करें। (Please log in first.)',
+      };
+    }
     try {
       const body = {
         headline: payload.headline,
@@ -223,10 +228,23 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
       );
       await refreshAuthenticatedData(state.currentUser);
       await refreshPublicData();
-      return response.article;
+      return { ok: true, article: response.article };
     } catch (error) {
       console.error('Failed to save article:', error);
-      return null;
+      if (error instanceof ApiError && error.status === 401) {
+        return {
+          ok: false,
+          message:
+            'आपका लॉगिन सत्र समाप्त हो गया है। कृपया लॉगआउट करके दोबारा लॉगिन करें। (Session expired, please log in again.)',
+        };
+      }
+      return {
+        ok: false,
+        message:
+          error instanceof Error
+            ? error.message
+            : 'लेख सहेजने में त्रुटि हुई। कृपया पुनः प्रयास करें।',
+      };
     }
   }, [refreshAuthenticatedData, refreshPublicData, state.currentUser]);
 
@@ -295,6 +313,13 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     await refreshPublicData();
   }, [refreshPublicData]);
 
+  const deleteCategory = useCallback(async (categoryId: string) => {
+    await apiRequest(`/categories/${encodeURIComponent(categoryId)}`, {
+      method: 'DELETE',
+    });
+    await refreshPublicData();
+  }, [refreshPublicData]);
+
   const markNotificationsRead = useCallback(async (role: UserRole) => {
     void role;
     await apiRequest('/notifications/read-all', { method: 'PATCH' });
@@ -330,6 +355,7 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     superAdminRejectArticle,
     superAdminUnpublishArticle,
     addCategory,
+    deleteCategory,
     markNotificationsRead,
     resetDemoData,
   }), [
@@ -352,6 +378,7 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     superAdminRejectArticle,
     superAdminUnpublishArticle,
     addCategory,
+    deleteCategory,
     markNotificationsRead,
     resetDemoData,
   ]);

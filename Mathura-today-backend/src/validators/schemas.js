@@ -58,7 +58,7 @@ const articleSchema = z.object({
   city: z.string().trim().min(2).max(120),
   featuredImage: z.string().max(1_500_000).optional(),
   additionalImages: z.array(z.string().max(1_500_000)).max(4).default([]),
-  videoUrl: z.string().trim().max(2048).optional(),
+  videoUrl: z.string().trim().max(8_000_000).optional(),
   sourceLinks: z.array(z.string().url().max(2048)).max(20).default([]),
   status: z.enum(workflowStatuses).optional(),
 });

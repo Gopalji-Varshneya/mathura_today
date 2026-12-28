@@ -44,12 +44,14 @@ type ReporterTab =
  */
 export function ReporterDashboard() {
   const { language } = useLanguage();
+  const isHi = language === 'hi';
   const { currentUser, articles, saveArticle } = useNewsroom();
 
   const [activeTab, setActiveTab] = useState<ReporterTab>('overview');
   const [editingArticle, setEditingArticle] = useState<NewsroomArticle | null>(null);
   const [previewArticle, setPreviewArticle] = useState<NewsroomArticle | null>(null);
   const [toastMsg, setToastMsg] = useState('');
+  const [submitError, setSubmitError] = useState('');
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -71,51 +73,51 @@ export function ReporterDashboard() {
   );
 
   const navItems: WorkspaceNavItem[] = [
-    { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
-    { id: 'submit', label: 'Submit New Report', icon: <FilePlus2 className="h-4 w-4" /> },
+    { id: 'overview', label: isHi ? 'सारांश' : 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
+    { id: 'submit', label: isHi ? 'नई रिपोर्ट भेजें' : 'Submit New Report', icon: <FilePlus2 className="h-4 w-4" /> },
     {
       id: 'submissions',
-      label: 'My Submitted Reports',
+      label: isHi ? 'भेजी गई रिपोर्ट्स' : 'My Submitted Reports',
       icon: <ListChecks className="h-4 w-4" />,
     },
     {
       id: 'drafts',
-      label: 'Drafts',
+      label: isHi ? 'ड्राफ्ट' : 'Drafts',
       icon: <FileText className="h-4 w-4" />,
       badgeCount: draftReports.length,
     },
     {
       id: 'changes-requested',
-      label: 'Changes Requested',
+      label: isHi ? 'सुधार अपेक्षित' : 'Changes Requested',
       icon: <AlertTriangle className="h-4 w-4" />,
       badgeCount: changesRequestedReports.length,
     },
-    { id: 'published', label: 'Published Reports', icon: <FileCheck2 className="h-4 w-4" /> },
-    { id: 'profile', label: 'My Profile', icon: <UserCircle2 className="h-4 w-4" /> },
-    { id: 'logout', label: 'Logout', icon: <LogOut className="h-4 w-4" /> },
+    { id: 'published', label: isHi ? 'प्रकाशित रिपोर्ट्स' : 'Published Reports', icon: <FileCheck2 className="h-4 w-4" /> },
+    { id: 'profile', label: isHi ? 'मेरी प्रोफ़ाइल' : 'My Profile', icon: <UserCircle2 className="h-4 w-4" /> },
+    { id: 'logout', label: isHi ? 'लॉगआउट' : 'Logout', icon: <LogOut className="h-4 w-4" /> },
   ];
 
   const stats: StatItem[] = [
     {
-      label: 'Total Submissions',
+      label: isHi ? 'कुल प्रस्तुतियां' : 'Total Submissions',
       value: submittedReports.length,
       icon: <FileText className="h-5 w-5" />,
       accent: 'charcoal',
     },
     {
-      label: 'Pending Review',
+      label: isHi ? 'समीक्षाधीन' : 'Pending Review',
       value: pendingReviewReports.length,
       icon: <Clock className="h-5 w-5" />,
       accent: 'amber',
     },
     {
-      label: 'Changes Requested',
+      label: isHi ? 'सुधार अपेक्षित' : 'Changes Requested',
       value: changesRequestedReports.length,
       icon: <AlertTriangle className="h-5 w-5" />,
       accent: 'red',
     },
     {
-      label: 'Published Reports',
+      label: isHi ? 'प्रकाशित रिपोर्ट्स' : 'Published Reports',
       value: publishedReports.length,
       icon: <FileCheck2 className="h-5 w-5" />,
       accent: 'emerald',
@@ -124,19 +126,25 @@ export function ReporterDashboard() {
 
   const handleEditReport = (art: NewsroomArticle) => {
     setEditingArticle(art);
+    setSubmitError('');
     setActiveTab('submit');
   };
 
   return (
     <WorkspaceLayout
       role="reporter"
-      workspaceTitle="Reporter Workspace"
-      workspaceSubtitle="समाचार प्रेषण, मीडिया अपलोड एवं अनुमोदन स्थिति ट्रैकिंग"
+      workspaceTitle={isHi ? 'रिपोर्टर कार्यक्षेत्र' : 'Reporter Workspace'}
+      workspaceSubtitle={
+        isHi
+          ? 'समाचार प्रेषण, मीडिया अपलोड एवं अनुमोदन स्थिति ट्रैकिंग'
+          : 'Story filing, media uploads & approval tracking'
+      }
       navItems={navItems}
       activeTab={activeTab}
       onSelectTab={(tab) => {
         if (tab === 'submit') {
           setEditingArticle(null);
+          setSubmitError('');
         }
         setActiveTab(tab as ReporterTab);
       }}
@@ -152,7 +160,7 @@ export function ReporterDashboard() {
             onClick={() => setToastMsg('')}
             className="text-emerald-800 hover:underline cursor-pointer"
           >
-            बंद करें
+            {isHi ? 'बंद करें' : 'Close'}
           </button>
         </div>
       ) : null}
@@ -165,31 +173,36 @@ export function ReporterDashboard() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#E5E2DA] bg-white p-4 sm:p-5">
             <div>
               <h2 className="hindi-headline text-lg font-bold text-[#252525]">
-                नई खबर भेजें या पिछली रिपोर्ट की स्थिति देखें
+                {isHi
+                  ? 'नई खबर भेजें या पिछली रिपोर्ट की स्थिति देखें'
+                  : 'Submit a new story or track your previous reports'}
               </h2>
               <p className="text-xs text-[#595959]">
-                आपकी भेजी गई रिपोर्ट पहले Editor के पास समीक्षा हेतु जाती है, फिर Super Admin अंतिम प्रकाशन करते हैं।
+                {isHi
+                  ? 'आपकी भेजी गई रिपोर्ट पहले संपादक के पास समीक्षा हेतु जाती है, फिर सुपर एडमिन अंतिम प्रकाशन करते हैं।'
+                  : 'Your submitted report is first reviewed by an Editor and then approved by the Super Admin before publishing.'}
               </p>
             </div>
             <Button
               variant="primary"
               onClick={() => {
                 setEditingArticle(null);
+                setSubmitError('');
                 setActiveTab('submit');
               }}
             >
               <FilePlus2 className="h-4 w-4" />
-              Submit New Report
+              {isHi ? 'नई रिपोर्ट भेजें' : 'Submit New Report'}
             </Button>
           </div>
 
           <div className="rounded-md border border-[#E5E2DA] bg-white p-4 sm:p-5">
             <h3 className="hindi-headline mb-3 text-base font-bold text-[#252525]">
-              हालिया रिपोर्ट्स (Recent Reports)
+              {isHi ? 'हालिया रिपोर्ट्स' : 'Recent Reports'}
             </h3>
             {myAllArticles.length === 0 ? (
               <p className="py-6 text-center text-sm text-[#6B6B6B]">
-                अभी कोई रिपोर्ट उपलब्ध नहीं है।
+                {isHi ? 'अभी कोई रिपोर्ट उपलब्ध नहीं है।' : 'No reports available yet.'}
               </p>
             ) : (
               <div className="space-y-3">
@@ -208,11 +221,11 @@ export function ReporterDashboard() {
                     <div className="flex gap-2">
                       {art.status === 'Changes Requested' || art.status === 'Draft' ? (
                         <Button size="sm" variant="primary" onClick={() => handleEditReport(art)}>
-                          Edit & Resubmit
+                          {isHi ? 'संपादित कर पुनः भेजें' : 'Edit & Resubmit'}
                         </Button>
                       ) : null}
                       <Button size="sm" variant="outline" onClick={() => setPreviewArticle(art)}>
-                        View Article
+                        {isHi ? 'लेख देखें' : 'View Article'}
                       </Button>
                     </div>
                   </div>
@@ -229,35 +242,57 @@ export function ReporterDashboard() {
           <div>
             <h2 className="hindi-headline text-xl font-bold text-[#252525]">
               {editingArticle
-                ? 'समाचार रिपोर्ट संपादित कर पुनः भेजें (Edit & Resubmit)'
-                : 'नई समाचार रिपोर्ट भेजें (Submit New Report)'}
+                ? isHi
+                  ? 'समाचार रिपोर्ट संपादित कर पुनः भेजें'
+                  : 'Edit & Resubmit News Report'
+                : isHi
+                  ? 'नई समाचार रिपोर्ट भेजें'
+                  : 'Submit New News Report'}
             </h2>
             <p className="text-xs text-[#595959]">
-              शीर्षक, विवरण, श्रेणी, स्थान, फोटो/वीडियो और स्रोत लिंक जोड़कर संपादक को भेजें।
+              {isHi
+                ? 'शीर्षक, विवरण, श्रेणी, स्थान, फोटो/वीडियो और स्रोत लिंक जोड़कर संपादक को भेजें।'
+                : 'Add headline, summary, category, location, media, and source links to send for editorial review.'}
             </p>
           </div>
 
           <ArticleForm
             key={editingArticle?.id ?? 'new-report'}
             initialArticle={editingArticle}
-            secondaryActionLabel="Save as Draft"
-            primaryActionLabel="Submit to Editor"
-            onSaveSecondary={(payload) => {
-              saveArticle(payload, 'Draft');
+            secondaryActionLabel={isHi ? 'ड्राफ्ट सहेजें' : 'Save as Draft'}
+            primaryActionLabel={isHi ? 'संपादक को भेजें' : 'Submit to Editor'}
+            submitError={submitError}
+            onSaveSecondary={async (payload) => {
+              setSubmitError('');
+              const result = await saveArticle(payload, 'Draft');
+              if (!result.ok) {
+                setSubmitError(result.message);
+                return;
+              }
               setEditingArticle(null);
-              showToast('रिपोर्ट ड्राफ्ट (Draft) में सुरक्षित हो गई है।');
+              showToast(isHi ? 'रिपोर्ट ड्राफ्ट में सुरक्षित हो गई है।' : 'Report saved to drafts.');
               setActiveTab('drafts');
             }}
-            onSavePrimary={(payload) => {
-              saveArticle(payload, 'Submitted to Editor');
+            onSavePrimary={async (payload) => {
+              setSubmitError('');
+              const result = await saveArticle(payload, 'Submitted to Editor');
+              if (!result.ok) {
+                setSubmitError(result.message);
+                return;
+              }
               setEditingArticle(null);
-              showToast('आपकी रिपोर्ट सफलतापूर्वक Editor को समीक्षा के लिए भेज दी गई है।');
+              showToast(
+                isHi
+                  ? 'आपकी रिपोर्ट सफलतापूर्वक संपादक को समीक्षा के लिए भेज दी गई है।'
+                  : 'Your report has been submitted to the Editor for review.',
+              );
               setActiveTab('submissions');
             }}
             onCancel={
               editingArticle
                 ? () => {
                     setEditingArticle(null);
+                    setSubmitError('');
                     setActiveTab('submissions');
                   }
                 : undefined
@@ -270,24 +305,24 @@ export function ReporterDashboard() {
       {activeTab === 'submissions' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-            मेरी भेजी गई रिपोर्ट्स (My Submitted Reports)
+            {isHi ? 'मेरी भेजी गई रिपोर्ट्स' : 'My Submitted Reports'}
           </h2>
 
           {submittedReports.length === 0 ? (
             <div className="rounded-md border border-[#E5E2DA] bg-white p-8 text-center text-sm text-[#6B6B6B]">
-              आपने अभी तक कोई रिपोर्ट सबमिट नहीं की है।
+              {isHi ? 'आपने अभी तक कोई रिपोर्ट सबमिट नहीं की है।' : 'You have not submitted any reports yet.'}
             </div>
           ) : (
             <div className="overflow-x-auto rounded-md border border-[#E5E2DA] bg-white">
               <table className="w-full min-w-[740px] border-collapse text-left text-xs">
                 <thead className="border-b border-[#E5E2DA] bg-[#FAFAF8]">
                   <tr>
-                    <th className="px-4 py-3 font-bold">Article Headline</th>
-                    <th className="px-4 py-3 font-bold">Submission Date</th>
-                    <th className="px-4 py-3 font-bold">Current Status</th>
-                    <th className="px-4 py-3 font-bold">Assigned Editor</th>
-                    <th className="px-4 py-3 font-bold">Feedback / Note</th>
-                    <th className="px-4 py-3 font-bold">Actions</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'शीर्षक' : 'Article Headline'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'प्रेषण तिथि' : 'Submission Date'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'वर्तमान स्थिति' : 'Current Status'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'नियुक्त संपादक' : 'Assigned Editor'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'फीडबैक / टिप्पणी' : 'Feedback / Note'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'कार्रवाई' : 'Actions'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E5E2DA]">
@@ -300,7 +335,9 @@ export function ReporterDashboard() {
                       <td className="px-4 py-3">
                         <WorkflowStatusBadge status={art.status} language={language} />
                       </td>
-                      <td className="px-4 py-3">{art.assignedEditorName ?? 'निर्धारित नहीं'}</td>
+                      <td className="px-4 py-3">
+                        {art.assignedEditorName ?? (isHi ? 'निर्धारित नहीं' : 'Not assigned')}
+                      </td>
                       <td className="max-w-xs px-4 py-3 text-[#4A4A4A]">
                         {art.rejectionReason || art.editorFeedback || '—'}
                       </td>
@@ -308,7 +345,7 @@ export function ReporterDashboard() {
                         <div className="flex flex-wrap gap-1.5">
                           <Button size="sm" variant="outline" onClick={() => setPreviewArticle(art)}>
                             <Eye className="h-3.5 w-3.5" />
-                            View Article
+                            {isHi ? 'लेख देखें' : 'View Article'}
                           </Button>
                           {art.status === 'Changes Requested' ? (
                             <Button
@@ -317,7 +354,7 @@ export function ReporterDashboard() {
                               onClick={() => handleEditReport(art)}
                             >
                               <FileEdit className="h-3.5 w-3.5" />
-                              Edit & Resubmit
+                              {isHi ? 'संपादित कर पुनः भेजें' : 'Edit & Resubmit'}
                             </Button>
                           ) : null}
                         </div>
@@ -335,11 +372,11 @@ export function ReporterDashboard() {
       {activeTab === 'drafts' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-            ड्राफ्ट रिपोर्ट्स (Drafts)
+            {isHi ? 'ड्राफ्ट रिपोर्ट्स' : 'Drafts'}
           </h2>
           {draftReports.length === 0 ? (
             <div className="rounded-md border border-[#E5E2DA] bg-white p-8 text-center text-sm text-[#6B6B6B]">
-              कोई ड्राफ्ट सुरक्षित नहीं है।
+              {isHi ? 'कोई ड्राफ्ट सुरक्षित नहीं है।' : 'No saved drafts.'}
             </div>
           ) : (
             <div className="space-y-3">
@@ -351,14 +388,16 @@ export function ReporterDashboard() {
                   <div>
                     <WorkflowStatusBadge status={art.status} language={language} />
                     <h3 className="mt-1.5 text-sm font-bold text-[#252525]">{art.headline}</h3>
-                    <p className="text-xs text-[#6B6B6B]">अंतिम अपडेट: {art.updatedAt}</p>
+                    <p className="text-xs text-[#6B6B6B]">
+                      {isHi ? 'अंतिम अपडेट:' : 'Last updated:'} {art.updatedAt}
+                    </p>
                   </div>
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" onClick={() => setPreviewArticle(art)}>
-                      View
+                      {isHi ? 'देखें' : 'View'}
                     </Button>
                     <Button size="sm" variant="primary" onClick={() => handleEditReport(art)}>
-                      Edit & Submit
+                      {isHi ? 'संपादित कर भेजें' : 'Edit & Submit'}
                     </Button>
                   </div>
                 </div>
@@ -372,11 +411,11 @@ export function ReporterDashboard() {
       {activeTab === 'changes-requested' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-            सुधार अपेक्षित रिपोर्ट्स (Changes Requested)
+            {isHi ? 'सुधार अपेक्षित रिपोर्ट्स' : 'Changes Requested Reports'}
           </h2>
           {changesRequestedReports.length === 0 ? (
             <div className="rounded-md border border-[#E5E2DA] bg-white p-8 text-center text-sm text-[#6B6B6B]">
-              आपकी किसी भी रिपोर्ट में सुधार लंबित नहीं है।
+              {isHi ? 'आपकी किसी भी रिपोर्ट में सुधार लंबित नहीं है।' : 'No reports currently require changes.'}
             </div>
           ) : (
             <div className="space-y-3">
@@ -388,17 +427,20 @@ export function ReporterDashboard() {
                   </div>
                   {art.editorFeedback ? (
                     <div className="mt-2 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
-                      <strong>संपादक फीडबैक ({art.assignedEditorName ?? 'Editor'}):</strong>{' '}
+                      <strong>
+                        {isHi ? 'संपादक फीडबैक' : 'Editor Feedback'} (
+                        {art.assignedEditorName ?? (isHi ? 'संपादक' : 'Editor')}):
+                      </strong>{' '}
                       {art.editorFeedback}
                     </div>
                   ) : null}
                   <div className="mt-3 flex gap-2">
                     <Button size="sm" variant="primary" onClick={() => handleEditReport(art)}>
                       <FileEdit className="h-3.5 w-3.5" />
-                      Edit & Resubmit to Editor
+                      {isHi ? 'संपादित कर संपादक को भेजें' : 'Edit & Resubmit to Editor'}
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => setPreviewArticle(art)}>
-                      View Article
+                      {isHi ? 'लेख देखें' : 'View Article'}
                     </Button>
                   </div>
                 </div>
@@ -412,11 +454,11 @@ export function ReporterDashboard() {
       {activeTab === 'published' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-            प्रकाशित रिपोर्ट्स (Published Reports)
+            {isHi ? 'प्रकाशित रिपोर्ट्स' : 'Published Reports'}
           </h2>
           {publishedReports.length === 0 ? (
             <div className="rounded-md border border-[#E5E2DA] bg-white p-8 text-center text-sm text-[#6B6B6B]">
-              अभी आपकी कोई रिपोर्ट प्रकाशित नहीं हुई है।
+              {isHi ? 'अभी आपकी कोई रिपोर्ट प्रकाशित नहीं हुई है।' : 'None of your reports have been published yet.'}
             </div>
           ) : (
             <div className="space-y-3">
@@ -429,11 +471,11 @@ export function ReporterDashboard() {
                     <WorkflowStatusBadge status={art.status} language={language} />
                     <h3 className="mt-1.5 text-sm font-bold text-[#252525]">{art.headline}</h3>
                     <p className="text-xs text-[#6B6B6B]">
-                      प्रकाशित: {art.publishedAt ?? art.updatedAt}
+                      {isHi ? 'प्रकाशित:' : 'Published:'} {art.publishedAt ?? art.updatedAt}
                     </p>
                   </div>
                   <Button size="sm" variant="outline" onClick={() => setPreviewArticle(art)}>
-                    View Article
+                    {isHi ? 'लेख देखें' : 'View Article'}
                   </Button>
                 </div>
               ))}
@@ -461,7 +503,9 @@ export function ReporterDashboard() {
               <h2 className="hindi-headline text-xl font-bold text-[#252525]">
                 {currentUser.fullName}
               </h2>
-              <p className="text-xs font-semibold text-[#C62828]">News Reporter</p>
+              <p className="text-xs font-semibold text-[#C62828]">
+                {isHi ? 'समाचार संवाददाता' : 'News Reporter'}
+              </p>
               <div className="mt-1">
                 <AccountStatusBadge status={currentUser.status} language={language} />
               </div>
@@ -470,21 +514,21 @@ export function ReporterDashboard() {
 
           <dl className="mt-4 space-y-2.5 text-sm">
             <div>
-              <dt className="text-xs font-bold text-[#6B6B6B]">ईमेल (Email)</dt>
+              <dt className="text-xs font-bold text-[#6B6B6B]">{isHi ? 'ईमेल' : 'Email'}</dt>
               <dd className="font-[Inter,sans-serif] text-[#252525]">{currentUser.email}</dd>
             </div>
             <div>
-              <dt className="text-xs font-bold text-[#6B6B6B]">फ़ोन (Phone)</dt>
+              <dt className="text-xs font-bold text-[#6B6B6B]">{isHi ? 'फ़ोन' : 'Phone'}</dt>
               <dd className="font-[Inter,sans-serif] text-[#252525]">{currentUser.phone}</dd>
             </div>
             <div>
-              <dt className="text-xs font-bold text-[#6B6B6B]">कार्यक्षेत्र (City & State)</dt>
+              <dt className="text-xs font-bold text-[#6B6B6B]">{isHi ? 'कार्यक्षेत्र' : 'City & State'}</dt>
               <dd className="text-[#252525]">
                 {currentUser.city ?? '—'}, {currentUser.state ?? '—'}
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-bold text-[#6B6B6B]">परिचय (Introduction)</dt>
+              <dt className="text-xs font-bold text-[#6B6B6B]">{isHi ? 'परिचय' : 'Introduction'}</dt>
               <dd className="text-[#4A4A4A]">{currentUser.bio ?? '—'}</dd>
             </div>
           </dl>

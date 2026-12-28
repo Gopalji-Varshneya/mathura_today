@@ -69,6 +69,9 @@ export interface NewsArticle {
   region?: BilingualText;
   imageUrl: string;
   imageCaption: BilingualText;
+  additionalImages?: string[];
+  videoUrl?: string;
+  sourceLinks?: string[];
   authorName: BilingualText;
   authorRole: BilingualText;
   publishedAt: BilingualText;

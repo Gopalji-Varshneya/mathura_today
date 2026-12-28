@@ -16,7 +16,7 @@ const allowedOrigins = process.env.FRONTEND_URL
       .filter(Boolean)
   : true;
 app.use(cors({ origin: allowedOrigins }));
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '12mb' }));
 app.use(morgan('dev'));
 app.use(rateLimit({
   windowMs: 15 * 60 * 1000,

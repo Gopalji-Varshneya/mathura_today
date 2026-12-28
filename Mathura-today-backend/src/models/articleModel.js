@@ -44,7 +44,8 @@ async function list({ user, status, categoryId, city, search, limit = 50, offset
     values.push(user.id);
     conditions.push(`author_id = $${values.length}`);
   } else if (user.role === 'editor') {
-    conditions.push("status <> 'Draft'");
+    values.push(user.id);
+    conditions.push(`(status <> 'Draft' OR author_id = $${values.length})`);
   }
   if (!conditions.length) conditions.push('TRUE');
   if (status) {

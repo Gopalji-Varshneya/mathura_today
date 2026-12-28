@@ -72,6 +72,9 @@ export function HomePage({
           region: { hi: item.city || item.state, en: item.city || item.state },
           imageUrl: item.featuredImage || '/images/news-national.jpg',
           imageCaption: { hi: item.headline, en: item.headline },
+          additionalImages: item.additionalImages,
+          videoUrl: item.videoUrl,
+          sourceLinks: item.sourceLinks,
           authorName: { hi: item.authorName, en: item.authorName },
           authorRole: { hi: 'संवाददाता', en: 'Correspondent' },
           publishedAt: {

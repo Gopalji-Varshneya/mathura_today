@@ -59,20 +59,24 @@ export interface NewsroomContextValue {
   approveRegistration: (userId: string) => Promise<void>;
   rejectRegistration: (userId: string, reason?: string) => Promise<void>;
   setUserAccountStatus: (userId: string, status: AccountStatus) => Promise<void>;
-  saveArticle: (payload: ArticleUpsertPayload, targetStatus: WorkflowStatus) => Promise<NewsroomArticle | null>;
+  saveArticle: (
+    payload: ArticleUpsertPayload,
+    targetStatus: WorkflowStatus,
+  ) => Promise<{ ok: true; article: NewsroomArticle } | { ok: false; message: string }>;
   editorUpdateArticle: (
     articleId: string,
     updates: Partial<ArticleUpsertPayload>,
     nextStatus?: WorkflowStatus,
-  ) => void;
-  editorRequestCorrections: (articleId: string, feedback: string) => void;
-  editorRejectArticle: (articleId: string, reason: string) => void;
-  editorApproveReview: (articleId: string) => void;
-  editorForwardToSuperAdmin: (articleId: string) => void;
-  superAdminApproveAndPublish: (articleId: string) => void;
-  superAdminRejectArticle: (articleId: string, reason: string) => void;
-  superAdminUnpublishArticle: (articleId: string) => void;
-  addCategory: (labelHi: string, labelEn: string) => void;
+  ) => Promise<void>;
+  editorRequestCorrections: (articleId: string, feedback: string) => Promise<void>;
+  editorRejectArticle: (articleId: string, reason: string) => Promise<void>;
+  editorApproveReview: (articleId: string) => Promise<void>;
+  editorForwardToSuperAdmin: (articleId: string) => Promise<void>;
+  superAdminApproveAndPublish: (articleId: string) => Promise<void>;
+  superAdminRejectArticle: (articleId: string, reason: string) => Promise<void>;
+  superAdminUnpublishArticle: (articleId: string) => Promise<void>;
+  addCategory: (labelHi: string, labelEn: string) => Promise<void>;
+  deleteCategory: (categoryId: string) => Promise<void>;
   markNotificationsRead: (role: UserRole) => void;
   resetDemoData: () => void;
 }

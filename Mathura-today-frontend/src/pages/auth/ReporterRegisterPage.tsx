@@ -30,6 +30,9 @@ export function ReporterRegisterPage() {
   const [serverError, setServerError] = useState<string>('');
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
   const [otpRequestedFor, setOtpRequestedFor] = useState<string>('');
+  const [otpStatusMsg, setOtpStatusMsg] = useState<string>('');
+  const [isResendingOtp, setIsResendingOtp] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [showSuccessToast, setShowSuccessToast] = useState(false);
 
   useEffect(() => {
@@ -38,12 +41,21 @@ export function ReporterRegisterPage() {
     return () => window.clearTimeout(timer);
   }, [showSuccessToast]);
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => {
+      setResendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
+
   const schema = useMemo(() => createReporterRegisterSchema(language), [language]);
 
   const {
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<ReporterRegisterValues>({
     resolver: zodResolver(schema),
@@ -59,6 +71,10 @@ export function ReporterRegisterPage() {
       otp: '',
     },
   });
+
+  const watchedEmail = watch('email').trim();
+  const isOtpActiveForCurrentEmail =
+    Boolean(otpRequestedFor) && otpRequestedFor.toLowerCase() === watchedEmail.toLowerCase();
 
   const handlePhotoChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -93,6 +109,7 @@ export function ReporterRegisterPage() {
 
   const onSubmit = async (values: ReporterRegisterValues) => {
     setServerError('');
+    setOtpStatusMsg('');
     if (otpRequestedFor.toLowerCase() !== values.email.trim().toLowerCase()) {
       const otpResult = await sendRegistrationOtp(values.email);
       if (!otpResult.ok) {
@@ -100,6 +117,12 @@ export function ReporterRegisterPage() {
         return;
       }
       setOtpRequestedFor(values.email.trim());
+      setResendCooldown(60);
+      setOtpStatusMsg(
+        isHi
+          ? `${values.email.trim()} पर सत्यापन कोड भेज दिया गया है। कृपया Inbox के साथ Spam/Updates फ़ोल्डर भी जांचें।`
+          : `Verification code sent to ${values.email.trim()}. Please check your Inbox as well as Spam/Updates.`,
+      );
       return;
     }
     const result = await registerUser({
@@ -183,6 +206,7 @@ export function ReporterRegisterPage() {
               onClick={() => {
                 setSubmittedEmail(null);
                 setOtpRequestedFor('');
+                setResendCooldown(0);
                 handleClearPhoto();
                 reset();
               }}
@@ -384,18 +408,58 @@ export function ReporterRegisterPage() {
             />
           </FormField>
 
-          {otpRequestedFor ? (
+          {isOtpActiveForCurrentEmail ? (
             <FormField id="rep-otp" label={isHi ? 'ईमेल सत्यापन कोड' : 'Email verification code'} required>
               <input id="rep-otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit code" {...register('otp')} className={inputClass(false)} />
-              <p className="mt-1 text-xs text-[#4A4A4A]">{isHi ? `${otpRequestedFor} पर भेजा गया कोड दर्ज करें` : `Enter the code sent to ${otpRequestedFor}`}</p>
-              <button type="button" onClick={async () => { const result = await sendRegistrationOtp(otpRequestedFor); if (!result.ok) setServerError(result.message); else setServerError(''); }} className="mt-1 text-xs font-semibold text-[#C62828] hover:underline">
-                {isHi ? 'कोड दोबारा भेजें' : 'Resend code'}
+              <p className="mt-1 text-xs text-[#4A4A4A]">
+                {otpStatusMsg ||
+                  (isHi
+                    ? `${otpRequestedFor} पर भेजा गया कोड दर्ज करें (यदि Inbox में न मिले तो Spam फ़ोल्डर जांचें)`
+                    : `Enter the code sent to ${otpRequestedFor} (check Spam/Updates if not in Inbox)`)}
+              </p>
+              <button
+                type="button"
+                disabled={isResendingOtp || resendCooldown > 0}
+                onClick={async () => {
+                  setIsResendingOtp(true);
+                  setServerError('');
+                  setOtpStatusMsg('');
+                  try {
+                    const result = await sendRegistrationOtp(watchedEmail);
+                    if (!result.ok) {
+                      setServerError(result.message);
+                    } else {
+                      setOtpRequestedFor(watchedEmail);
+                      setResendCooldown(60);
+                      setOtpStatusMsg(
+                        isHi
+                          ? `${watchedEmail} पर नया कोड दोबारा भेज दिया गया है।`
+                          : `A new verification code has been resent to ${watchedEmail}.`,
+                      );
+                    }
+                  } finally {
+                    setIsResendingOtp(false);
+                  }
+                }}
+                className="mt-1 text-xs font-semibold text-[#C62828] hover:underline disabled:cursor-not-allowed disabled:text-[#6B6B6B] disabled:no-underline cursor-pointer"
+              >
+                {isResendingOtp
+                  ? isHi
+                    ? 'कोड भेजा जा रहा है...'
+                    : 'Resending...'
+                  : resendCooldown > 0
+                    ? isHi
+                      ? `${resendCooldown} सेकंड में कोड दोबारा भेजें`
+                      : `Resend code in ${resendCooldown}s`
+                    : isHi
+                      ? 'कोड दोबारा भेजें'
+                      : 'Resend code'}
               </button>
             </FormField>
           ) : null}
           <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
             <Newspaper className="h-4 w-4" />
-            <span>{otpRequestedFor ? (isHi ? 'कोड सत्यापित करें और आवेदन भेजें' : 'Verify Code and Submit Registration') : (isHi ? 'ईमेल कोड भेजें' : 'Send Email Verification Code')}</span>
+            <span>{isOtpActiveForCurrentEmail ? (isHi ? 'कोड सत्यापित करें और आवेदन भेजें' : 'Verify Code and Submit Registration') : (isHi ? 'ईमेल कोड भेजें' : 'Send Email Verification Code')}</span>
           </Button>
         </form>
       )}

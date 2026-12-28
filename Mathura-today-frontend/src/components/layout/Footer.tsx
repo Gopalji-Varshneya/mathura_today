@@ -14,7 +14,8 @@ interface FooterProps {
  * Clean multi-column bilingual newspaper footer with category navigation, editorial links, and newsroom contact details.
  */
 export function Footer({ onSelectCategory }: FooterProps) {
-  const { pickText, t } = useLanguage();
+  const { language, pickText, t } = useLanguage();
+  const isHi = language === 'hi';
   const { categories } = useNewsroom();
 
   const handleCategoryJump = (id: NewsCategoryId | 'all') => {
@@ -80,12 +81,12 @@ export function Footer({ onSelectCategory }: FooterProps) {
               </li>
               <li>
                 <Link to="/register/editor" className="hover:text-white hover:underline">
-                  संपादक पंजीकरण (Editor)
+                  {isHi ? 'संपादक पंजीकरण' : 'Editor Registration'}
                 </Link>
               </li>
               <li>
                 <Link to="/register/reporter" className="hover:text-white hover:underline">
-                  रिपोर्टर पंजीकरण (Reporter)
+                  {isHi ? 'रिपोर्टर पंजीकरण' : 'Reporter Registration'}
                 </Link>
               </li>
             </ul>

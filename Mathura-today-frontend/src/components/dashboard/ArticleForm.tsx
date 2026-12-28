@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ImagePlus, Save, Send, Upload, Video, X } from 'lucide-react';
-import { useState, type ChangeEvent } from 'react';
+import { useMemo, useState, type ChangeEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { useLanguage } from '../../context/language-context';
 import { useNewsroom } from '../../context/newsroom-context';
@@ -8,24 +8,25 @@ import type { ArticleUpsertPayload } from '../../context/newsroom-context';
 import type { NewsCategoryId, NewsroomArticle } from '../../types/news';
 import { FormField } from '../auth/FormField';
 import { Button } from '../ui/Button';
-import { articleFormSchema, type ArticleFormValues } from '../../validation/newsroomSchemas';
+import { createArticleFormSchema, type ArticleFormValues } from '../../validation/newsroomSchemas';
 
 const SAMPLE_PHOTOS = [
-  { label: 'संसद / राष्ट्रीय', url: '/images/news-national.jpg' },
-  { label: 'उत्तर प्रदेश / विकास', url: '/images/news-up.jpg' },
-  { label: 'शिक्षा / परिसर', url: '/images/news-education.jpg' },
-  { label: 'खेल / स्टेडियम', url: '/images/news-sports.jpg' },
-  { label: 'व्यापार / बाज़ार', url: '/images/news-business.jpg' },
-  { label: 'तकनीक / लैब', url: '/images/news-tech.jpg' },
+  { labelHi: 'संसद / राष्ट्रीय', labelEn: 'Parliament / National', url: '/images/news-national.jpg' },
+  { labelHi: 'उत्तर प्रदेश / विकास', labelEn: 'Uttar Pradesh / Infra', url: '/images/news-up.jpg' },
+  { labelHi: 'शिक्षा / परिसर', labelEn: 'Education / Campus', url: '/images/news-education.jpg' },
+  { labelHi: 'खेल / स्टेडियम', labelEn: 'Sports / Stadium', url: '/images/news-sports.jpg' },
+  { labelHi: 'व्यापार / बाज़ार', labelEn: 'Business / Markets', url: '/images/news-business.jpg' },
+  { labelHi: 'तकनीक / लैब', labelEn: 'Technology / Lab', url: '/images/news-tech.jpg' },
 ];
 
 interface ArticleFormProps {
   initialArticle?: NewsroomArticle | null;
   primaryActionLabel: string;
   secondaryActionLabel: string;
-  onSavePrimary: (payload: ArticleUpsertPayload) => void;
-  onSaveSecondary: (payload: ArticleUpsertPayload) => void;
+  onSavePrimary: (payload: ArticleUpsertPayload) => Promise<void> | void;
+  onSaveSecondary: (payload: ArticleUpsertPayload) => Promise<void> | void;
   onCancel?: () => void;
+  submitError?: string;
 }
 
 /**
@@ -38,8 +39,10 @@ export function ArticleForm({
   onSavePrimary,
   onSaveSecondary,
   onCancel,
+  submitError,
 }: ArticleFormProps) {
-  const { pickText } = useLanguage();
+  const { language, pickText } = useLanguage();
+  const isHi = language === 'hi';
   const { categories, currentUser } = useNewsroom();
 
   const [featuredImage, setFeaturedImage] = useState<string>(
@@ -51,25 +54,31 @@ export function ArticleForm({
   const [videoFileName, setVideoFileName] = useState<string>('');
   const [mediaNotice, setMediaNotice] = useState<string>('');
 
+  const schema = useMemo(() => createArticleFormSchema(language), [language]);
+
   const {
     register,
     handleSubmit,
     setValue,
-    formState: { errors },
+    watch,
+    formState: { errors, isSubmitting },
   } = useForm<ArticleFormValues>({
-    resolver: zodResolver(articleFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       headline: initialArticle?.headline ?? '',
       shortDescription: initialArticle?.shortDescription ?? '',
       content: initialArticle?.content ?? '',
       categoryId: initialArticle?.categoryId ?? 'uttar-pradesh',
-      state: initialArticle?.state ?? currentUser?.state ?? 'उत्तर प्रदेश',
-      city: initialArticle?.city ?? currentUser?.city ?? 'लखनऊ',
+      state: initialArticle?.state ?? currentUser?.state ?? (isHi ? 'उत्तर प्रदेश' : 'Uttar Pradesh'),
+      city: initialArticle?.city ?? currentUser?.city ?? (isHi ? 'मथुरा' : 'Mathura'),
       featuredImage: initialArticle?.featuredImage ?? '/images/news-up.jpg',
       videoUrl: initialArticle?.videoUrl ?? '',
       sourceLinksText: initialArticle?.sourceLinks.join('\n') ?? '',
     },
   });
+
+  const watchedVideoUrl = watch('videoUrl') ?? '';
+  const hasUploadedVideoData = watchedVideoUrl.startsWith('data:video/');
 
   const inputClass = (hasError: boolean) =>
     `w-full rounded-md border bg-white px-3.5 py-2 text-sm text-[#252525] placeholder:text-[#7A7A7A] focus:outline-none ${
@@ -81,11 +90,15 @@ export function ArticleForm({
     setMediaNotice('');
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      setMediaNotice('कृपया मुख्य तस्वीर के लिए केवल छवि फ़ाइल चुनें।');
+      setMediaNotice(isHi ? 'कृपया मुख्य तस्वीर के लिए केवल छवि फ़ाइल चुनें।' : 'Please choose a valid image file for the featured photo.');
       return;
     }
     if (file.size > 1024 * 1024) {
-      setMediaNotice('डेमो स्टोरेज के लिए 1 MB से छोटी फ़ाइल चुनें या नीचे दी गई डेमो तस्वीर उपयोग करें।');
+      setMediaNotice(
+        isHi
+          ? 'डेमो स्टोरेज के लिए 1 MB से छोटी फ़ाइल चुनें या नीचे दी गई डेमो तस्वीर उपयोग करें।'
+          : 'Please choose an image under 1 MB or select one of the sample photos below.',
+      );
       return;
     }
     const reader = new FileReader();
@@ -107,7 +120,7 @@ export function ArticleForm({
       .slice(0, 3)
       .forEach((file) => {
         if (!file.type.startsWith('image/') || file.size > 800 * 1024) {
-          setMediaNotice('अतिरिक्त तस्वीर 800 KB से कम होनी चाहिए।');
+          setMediaNotice(isHi ? 'अतिरिक्त तस्वीर 800 KB से कम होनी चाहिए।' : 'Each additional image must be under 800 KB.');
           return;
         }
         const reader = new FileReader();
@@ -122,9 +135,28 @@ export function ArticleForm({
 
   const handleVideoFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    setMediaNotice('');
     if (!file) return;
-    setVideoFileName(file.name);
-    setValue('videoUrl', `demo-upload://${file.name}`);
+    if (!file.type.startsWith('video/')) {
+      setMediaNotice(isHi ? 'कृपया केवल मान्य वीडियो फ़ाइल चुनें।' : 'Please choose a valid video file.');
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setMediaNotice(
+        isHi
+          ? '4 MB से बड़ा वीडियो सीधे अपलोड नहीं हो सकता — कृपया छोटा वीडियो चुनें या YouTube/वीडियो URL दर्ज करें।'
+          : 'Videos over 4 MB cannot be uploaded directly — please choose a smaller clip or paste a YouTube/video URL.',
+      );
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setVideoFileName(file.name);
+        setValue('videoUrl', reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const buildPayload = (values: ArticleFormValues): ArticleUpsertPayload => {
@@ -152,21 +184,21 @@ export function ArticleForm({
     <form noValidate className="space-y-5 rounded-md border border-[#E5E2DA] bg-white p-5 sm:p-6">
       {initialArticle?.editorFeedback ? (
         <div className="rounded-md border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950">
-          <strong>संपादक द्वारा मांगे गए सुधार (Editor Feedback):</strong>{' '}
+          <strong>{isHi ? 'संपादक द्वारा मांगे गए सुधार:' : 'Editor Feedback:'}</strong>{' '}
           {initialArticle.editorFeedback}
         </div>
       ) : null}
 
       <FormField
         id="art-headline"
-        label="समाचार शीर्षक (News Headline)"
+        label={isHi ? 'समाचार शीर्षक' : 'News Headline'}
         required
         error={errors.headline?.message}
       >
         <input
           id="art-headline"
           type="text"
-          placeholder="स्पष्ट और सटीक समाचार शीर्षक लिखें..."
+          placeholder={isHi ? 'स्पष्ट और सटीक समाचार शीर्षक लिखें...' : 'Write a clear and accurate news headline...'}
           {...register('headline')}
           className={inputClass(Boolean(errors.headline))}
         />
@@ -174,14 +206,14 @@ export function ArticleForm({
 
       <FormField
         id="art-short-desc"
-        label="संक्षिप्त विवरण (Short Description)"
+        label={isHi ? 'संक्षिप्त विवरण' : 'Short Description'}
         required
         error={errors.shortDescription?.message}
       >
         <textarea
           id="art-short-desc"
           rows={2}
-          placeholder="खबर का मुख्य सार 1–2 वाक्यों में लिखें..."
+          placeholder={isHi ? 'खबर का मुख्य सार 1–2 वाक्यों में लिखें...' : 'Summarize the story in 1–2 sentences...'}
           {...register('shortDescription')}
           className={inputClass(Boolean(errors.shortDescription))}
         />
@@ -190,7 +222,7 @@ export function ArticleForm({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <FormField
           id="art-category"
-          label="श्रेणी (Category)"
+          label={isHi ? 'श्रेणी' : 'Category'}
           required
           error={errors.categoryId?.message}
         >
@@ -209,14 +241,14 @@ export function ArticleForm({
 
         <FormField
           id="art-state"
-          label="राज्य (State)"
+          label={isHi ? 'राज्य' : 'State'}
           required
           error={errors.state?.message}
         >
           <input
             id="art-state"
             type="text"
-            placeholder="उदा. उत्तर प्रदेश"
+            placeholder={isHi ? 'उदा. उत्तर प्रदेश' : 'e.g. Uttar Pradesh'}
             {...register('state')}
             className={inputClass(Boolean(errors.state))}
           />
@@ -224,14 +256,14 @@ export function ArticleForm({
 
         <FormField
           id="art-city"
-          label="शहर / जिला (City)"
+          label={isHi ? 'शहर / जिला' : 'City / District'}
           required
           error={errors.city?.message}
         >
           <input
             id="art-city"
             type="text"
-            placeholder="उदा. लखनऊ"
+            placeholder={isHi ? 'उदा. मथुरा' : 'e.g. Mathura'}
             {...register('city')}
             className={inputClass(Boolean(errors.city))}
           />
@@ -240,15 +272,19 @@ export function ArticleForm({
 
       <FormField
         id="art-content"
-        label="पूर्ण समाचार सामग्री (Full Article Content)"
+        label={isHi ? 'पूर्ण समाचार सामग्री' : 'Full Article Content'}
         required
-        hint="पैराग्राफ अलग करने के लिए एक खाली पंक्ति छोड़ें।"
+        hint={isHi ? 'पैराग्राफ अलग करने के लिए एक खाली पंक्ति छोड़ें।' : 'Leave a blank line between paragraphs.'}
         error={errors.content?.message}
       >
         <textarea
           id="art-content"
           rows={7}
-          placeholder="पूरी रिपोर्ट, तथ्य, स्थान और संबंधित अधिकारियों/नागरिकों के बयान लिखें..."
+          placeholder={
+            isHi
+              ? 'पूरी रिपोर्ट, तथ्य, स्थान और संबंधित अधिकारियों/नागरिकों के बयान लिखें...'
+              : 'Write the full report, verified facts, location, and statements...'
+          }
           {...register('content')}
           className={inputClass(Boolean(errors.content))}
         />
@@ -257,13 +293,13 @@ export function ArticleForm({
       {/* Featured Photograph */}
       <div className="rounded-md border border-[#E5E2DA] bg-[#FAFAF8] p-4">
         <p className="mb-2 text-sm font-semibold text-[#252525]">
-          मुख्य तस्वीर (Featured Photograph)
+          {isHi ? 'मुख्य तस्वीर' : 'Featured Photograph'}
         </p>
         <div className="flex flex-wrap items-center gap-4">
           {featuredImage ? (
             <img
               src={featuredImage}
-              alt="Featured preview"
+              alt={isHi ? 'मुख्य तस्वीर पूर्वावलोकन' : 'Featured preview'}
               className="h-20 w-32 rounded border border-[#E5E2DA] object-cover"
             />
           ) : null}
@@ -274,7 +310,7 @@ export function ArticleForm({
               className="inline-flex items-center gap-2 rounded border border-[#D0CCC2] bg-white px-3 py-1.5 text-xs font-semibold text-[#252525] hover:border-[#C62828] hover:text-[#C62828] cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5 text-[#C62828]" />
-              <span>नई तस्वीर अपलोड करें</span>
+              <span>{isHi ? 'नई तस्वीर अपलोड करें' : 'Upload New Image'}</span>
             </label>
             <input
               id="art-featured-upload"
@@ -285,7 +321,9 @@ export function ArticleForm({
             />
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-[#6B6B6B]">या डेमो फोटो चुनें:</span>
+              <span className="text-[11px] text-[#6B6B6B]">
+                {isHi ? 'या डेमो फोटो चुनें:' : 'Or choose a sample photo:'}
+              </span>
               {SAMPLE_PHOTOS.map((sample) => (
                 <button
                   key={sample.url}
@@ -300,7 +338,7 @@ export function ArticleForm({
                       : 'border-[#D0CCC2] bg-white text-[#4A4A4A] hover:border-[#C62828]'
                   }`}
                 >
-                  {sample.label}
+                  {isHi ? sample.labelHi : sample.labelEn}
                 </button>
               ))}
             </div>
@@ -313,14 +351,14 @@ export function ArticleForm({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-md border border-[#E5E2DA] bg-[#FAFAF8] p-4">
           <p className="mb-2 text-sm font-semibold text-[#252525]">
-            अतिरिक्त तस्वीरें (Additional Photographs)
+            {isHi ? 'अतिरिक्त तस्वीरें' : 'Additional Photographs'}
           </p>
           <label
             htmlFor="art-additional-upload"
             className="inline-flex items-center gap-2 rounded border border-[#D0CCC2] bg-white px-3 py-1.5 text-xs font-semibold text-[#252525] hover:border-[#C62828] cursor-pointer"
           >
             <ImagePlus className="h-3.5 w-3.5 text-[#C62828]" />
-            <span>अतिरिक्त फोटो जोड़ें (अधिकतम 4)</span>
+            <span>{isHi ? 'अतिरिक्त फोटो जोड़ें (अधिकतम 4)' : 'Add Extra Photos (max 4)'}</span>
           </label>
           <input
             id="art-additional-upload"
@@ -345,7 +383,7 @@ export function ArticleForm({
                     onClick={() =>
                       setAdditionalImages((prev) => prev.filter((_, idx) => idx !== i))
                     }
-                    aria-label="Remove photo"
+                    aria-label={isHi ? 'फ़ोटो हटाएं' : 'Remove photo'}
                     className="absolute -right-1.5 -top-1.5 rounded-full bg-[#C62828] p-0.5 text-white cursor-pointer"
                   >
                     <X className="h-3 w-3" />
@@ -358,7 +396,7 @@ export function ArticleForm({
 
         <div className="rounded-md border border-[#E5E2DA] bg-[#FAFAF8] p-4">
           <p className="mb-2 text-sm font-semibold text-[#252525]">
-            वीडियो अपलोड / लिंक (Video Upload)
+            {isHi ? 'वीडियो अपलोड / लिंक' : 'Video Upload / Link'}
           </p>
           <div className="space-y-2">
             <label
@@ -366,7 +404,9 @@ export function ArticleForm({
               className="inline-flex items-center gap-2 rounded border border-[#D0CCC2] bg-white px-3 py-1.5 text-xs font-semibold text-[#252525] hover:border-[#C62828] cursor-pointer"
             >
               <Video className="h-3.5 w-3.5 text-[#C62828]" />
-              <span>{videoFileName ? videoFileName : 'वीडियो फ़ाइल चुनें (MP4/WebM)'}</span>
+              <span>
+                {videoFileName || (isHi ? 'वीडियो फ़ाइल चुनें (MP4/WebM)' : 'Choose Video File (MP4/WebM)')}
+              </span>
             </label>
             <input
               id="art-video-upload"
@@ -375,35 +415,69 @@ export function ArticleForm({
               onChange={handleVideoFileChange}
               className="sr-only"
             />
-            <input
-              type="text"
-              placeholder="या वीडियो URL दर्ज करें (वैकल्पिक)"
-              {...register('videoUrl')}
-              className={inputClass(false)}
-            />
+            {hasUploadedVideoData ? (
+              <div className="flex items-center justify-between rounded border border-[#E5E2DA] bg-white px-3 py-1.5 text-xs text-[#252525]">
+                <span className="truncate font-medium">
+                  {videoFileName || (isHi ? 'वीडियो फ़ाइल संलग्न है' : 'Video file attached')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVideoFileName('');
+                    setValue('videoUrl', '');
+                  }}
+                  className="ml-2 inline-flex shrink-0 items-center gap-1 font-semibold text-[#C62828] hover:underline cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span>{isHi ? 'हटाएं' : 'Remove'}</span>
+                </button>
+              </div>
+            ) : (
+              <input
+                type="text"
+                placeholder={isHi ? 'या वीडियो URL दर्ज करें (वैकल्पिक)' : 'Or enter a video URL (optional)'}
+                {...register('videoUrl')}
+                className={inputClass(false)}
+              />
+            )}
           </div>
         </div>
       </div>
 
       <FormField
         id="art-sources"
-        label="स्रोत / संदर्भ लिंक (Source / Reference Links)"
-        hint="एक से अधिक लिंक के लिए नई पंक्ति या कॉमा (,) का उपयोग करें।"
+        label={isHi ? 'स्रोत / संदर्भ लिंक' : 'Source / Reference Links'}
+        hint={
+          isHi
+            ? 'एक से अधिक लिंक के लिए नई पंक्ति या कॉमा (,) का उपयोग करें।'
+            : 'Separate multiple URLs with a new line or comma (,).'
+        }
+        error={errors.sourceLinksText?.message}
       >
         <textarea
           id="art-sources"
           rows={2}
           placeholder="https://pib.gov.in/..."
           {...register('sourceLinksText')}
-          className={inputClass(false)}
+          className={inputClass(Boolean(errors.sourceLinksText))}
         />
       </FormField>
+
+      {submitError ? (
+        <div
+          role="alert"
+          className="rounded-md border border-[#C62828]/40 bg-[#FDF1F1] p-3 text-xs font-medium text-[#C62828]"
+        >
+          {submitError}
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E2DA] pt-4">
         <div className="flex flex-wrap items-center gap-3">
           <Button
             type="button"
             variant="outline"
+            disabled={isSubmitting}
             onClick={handleSubmit((vals) => onSaveSecondary(buildPayload(vals)))}
           >
             <Save className="h-4 w-4" />
@@ -412,6 +486,7 @@ export function ArticleForm({
           <Button
             type="button"
             variant="primary"
+            disabled={isSubmitting}
             onClick={handleSubmit((vals) => onSavePrimary(buildPayload(vals)))}
           >
             <Send className="h-4 w-4" />
@@ -421,7 +496,7 @@ export function ArticleForm({
 
         {onCancel ? (
           <Button type="button" variant="ghost" onClick={onCancel}>
-            रद्द करें
+            {isHi ? 'रद्द करें' : 'Cancel'}
           </Button>
         ) : null}
       </div>

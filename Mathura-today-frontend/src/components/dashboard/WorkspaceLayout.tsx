@@ -6,8 +6,9 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useLanguage } from '../../context/language-context';
 import { useNewsroom } from '../../context/newsroom-context';
 import type { UserRole } from '../../types/news';
 import { LanguageSwitcher } from '../ui/LanguageSwitcher';
@@ -43,10 +44,36 @@ export function WorkspaceLayout({
   children,
 }: WorkspaceLayoutProps) {
   const navigate = useNavigate();
+  const { language } = useLanguage();
+  const isHi = language === 'hi';
   const { currentUser, logout, notifications, markNotificationsRead, resetDemoData } =
     useNewsroom();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setNotifOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [notifOpen]);
 
   const roleNotifications = notifications.filter((n) => n.targetRole === role);
   const unreadCount = roleNotifications.filter((n) => !n.read).length;
@@ -152,7 +179,7 @@ export function WorkspaceLayout({
             className="flex w-full items-center justify-center gap-2 rounded-md border border-[#D0CCC2] bg-white px-3 py-2 text-xs font-semibold text-[#252525] hover:border-[#C62828] hover:text-[#C62828]"
           >
             <ExternalLink className="h-3.5 w-3.5" />
-            <span>पब्लिक वेबसाइट देखें</span>
+            <span>{isHi ? 'पब्लिक वेबसाइट देखें' : 'View Public Website'}</span>
           </Link>
           <button
             type="button"
@@ -160,7 +187,7 @@ export function WorkspaceLayout({
             className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[#E5E2DA] bg-[#FAFAF8] px-3 py-1.5 text-[11px] font-semibold text-[#595959] hover:border-[#C62828] hover:text-[#C62828] cursor-pointer"
           >
             <RotateCcw className="h-3 w-3" />
-            <span>डेटा रीफ्रेश करें</span>
+            <span>{isHi ? 'डेटा रीफ्रेश करें' : 'Refresh Data'}</span>
           </button>
         </div>
       </aside>
@@ -190,7 +217,7 @@ export function WorkspaceLayout({
             <LanguageSwitcher align="right" />
 
             {/* Notifications */}
-            <div className="relative">
+            <div ref={notifRef} className="relative">
               <button
                 type="button"
                 onClick={() => {
@@ -213,17 +240,21 @@ export function WorkspaceLayout({
               {notifOpen ? (
                 <div className="absolute right-0 z-50 mt-2 w-80 rounded-md border border-[#E5E2DA] bg-white p-3 shadow-lg">
                   <div className="mb-2 flex items-center justify-between border-b border-[#E5E2DA] pb-2">
-                    <span className="text-xs font-bold text-[#252525]">सूचनाएं (Notifications)</span>
+                    <span className="text-xs font-bold text-[#252525]">
+                      {isHi ? 'सूचनाएं' : 'Notifications'}
+                    </span>
                     <button
                       type="button"
                       onClick={() => setNotifOpen(false)}
                       className="text-xs text-[#6B6B6B] hover:text-[#C62828] cursor-pointer"
                     >
-                      बंद करें
+                      {isHi ? 'बंद करें' : 'Close'}
                     </button>
                   </div>
                   {roleNotifications.length === 0 ? (
-                    <p className="py-3 text-center text-xs text-[#6B6B6B]">कोई नई सूचना नहीं है।</p>
+                    <p className="py-3 text-center text-xs text-[#6B6B6B]">
+                      {isHi ? 'कोई नई सूचना नहीं है।' : 'No new notifications.'}
+                    </p>
                   ) : (
                     <ul className="max-h-64 space-y-2 overflow-y-auto">
                       {roleNotifications.slice(0, 6).map((n) => (
@@ -261,11 +292,11 @@ export function WorkspaceLayout({
             <button
               type="button"
               onClick={handleLogout}
-              title="लॉगआउट"
+              title={isHi ? 'लॉगआउट' : 'Logout'}
               className="inline-flex items-center gap-1.5 rounded-md border border-[#C62828]/40 bg-[#FDF1F1] px-2.5 py-1.5 text-xs font-semibold text-[#C62828] hover:bg-[#C62828] hover:text-white cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">लॉगआउट</span>
+              <span className="hidden md:inline">{isHi ? 'लॉगआउट' : 'Logout'}</span>
             </button>
           </div>
         </header>

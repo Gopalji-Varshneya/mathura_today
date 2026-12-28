@@ -2,6 +2,7 @@ import { Clock, MapPin, Share2, User, X } from 'lucide-react';
 import { useState } from 'react';
 import { useLanguage } from '../../context/language-context';
 import type { NewsArticle } from '../../types/news';
+import { ArticleMediaBlock } from '../ui/ArticleMediaBlock';
 import { Badge } from '../ui/Badge';
 
 interface ArticleReaderModalProps {
@@ -111,6 +112,13 @@ export function ArticleReaderModal({ article, onClose }: ArticleReaderModalProps
               <p key={idx}>{paragraph}</p>
             ))}
           </div>
+
+          <ArticleMediaBlock
+            title={title}
+            additionalImages={article.additionalImages}
+            videoUrl={article.videoUrl}
+            sourceLinks={article.sourceLinks}
+          />
         </div>
       </article>
     </div>

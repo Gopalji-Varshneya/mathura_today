@@ -54,8 +54,22 @@ export async function apiRequest<T>(
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     const payload = body?.error as ApiErrorPayload | undefined;
+    const detailText = Array.isArray(payload?.details)
+      ? payload.details
+          .map((item) => {
+            if (item && typeof item === 'object' && 'message' in item) {
+              const path = 'path' in item && item.path ? `${String(item.path)}: ` : '';
+              return `${path}${String(item.message)}`;
+            }
+            return '';
+          })
+          .filter(Boolean)
+          .join('; ')
+      : '';
     throw new ApiError(
-      payload?.message || 'The backend request failed.',
+      detailText
+        ? `${payload?.message || 'Request failed.'} (${detailText})`
+        : payload?.message || 'The backend request failed.',
       response.status,
       payload?.code,
       payload?.details,

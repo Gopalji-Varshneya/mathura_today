@@ -5,7 +5,7 @@ const WORKFLOW_STATUS_MAP: Record<
   { labelHi: string; labelEn: string; classes: string }
 > = {
   Draft: {
-    labelHi: 'ड्राफ्ट (Draft)',
+    labelHi: 'ड्राफ्ट',
     labelEn: 'Draft',
     classes: 'bg-[#F3F1EC] text-[#4A4A4A] border-[#D0CCC2]',
   },
@@ -40,7 +40,7 @@ const WORKFLOW_STATUS_MAP: Record<
     classes: 'bg-purple-50 text-purple-800 border-purple-200',
   },
   Published: {
-    labelHi: 'प्रकाशित (Published)',
+    labelHi: 'प्रकाशित',
     labelEn: 'Published',
     classes: 'bg-emerald-50 text-emerald-800 border-emerald-300',
   },
@@ -56,17 +56,17 @@ const ACCOUNT_STATUS_MAP: Record<
   { labelHi: string; labelEn: string; classes: string }
 > = {
   approved: {
-    labelHi: 'स्वीकृत (Approved)',
+    labelHi: 'स्वीकृत',
     labelEn: 'Approved',
     classes: 'bg-emerald-50 text-emerald-800 border-emerald-300',
   },
   pending: {
-    labelHi: 'स्वीकृति लंबित (Pending)',
+    labelHi: 'स्वीकृति लंबित',
     labelEn: 'Pending Approval',
     classes: 'bg-amber-50 text-amber-900 border-amber-300',
   },
   rejected: {
-    labelHi: 'अस्वीकृत (Rejected)',
+    labelHi: 'अस्वीकृत',
     labelEn: 'Rejected',
     classes: 'bg-red-50 text-[#C62828] border-[#C62828]/40',
   },

@@ -43,6 +43,7 @@ type EditorTab =
  */
 export function EditorDashboard() {
   const { language, pickText } = useLanguage();
+  const isHi = language === 'hi';
   const {
     currentUser,
     articles,
@@ -66,6 +67,7 @@ export function EditorDashboard() {
   const [feedbackError, setFeedbackError] = useState('');
   const [previewArticle, setPreviewArticle] = useState<NewsroomArticle | null>(null);
   const [toastMsg, setToastMsg] = useState('');
+  const [createSubmitError, setCreateSubmitError] = useState('');
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -88,46 +90,46 @@ export function EditorDashboard() {
     : null;
 
   const navItems: WorkspaceNavItem[] = [
-    { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
+    { id: 'overview', label: isHi ? 'सारांश' : 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
     {
       id: 'submissions',
-      label: 'Reporter Submissions',
+      label: isHi ? 'रिपोर्टर प्रस्तुतियां' : 'Reporter Submissions',
       icon: <Inbox className="h-4 w-4" />,
       badgeCount: newSubmissions.length,
     },
-    { id: 'my-articles', label: 'My Articles', icon: <FileText className="h-4 w-4" /> },
-    { id: 'create', label: 'Create New Article', icon: <FilePlus2 className="h-4 w-4" /> },
+    { id: 'my-articles', label: isHi ? 'मेरे लेख' : 'My Articles', icon: <FileText className="h-4 w-4" /> },
+    { id: 'create', label: isHi ? 'नया लेख लिखें' : 'Create New Article', icon: <FilePlus2 className="h-4 w-4" /> },
     {
       id: 'changes-requested',
-      label: 'Changes Requested',
+      label: isHi ? 'सुधार हेतु भेजे गए' : 'Changes Requested',
       icon: <AlertTriangle className="h-4 w-4" />,
       badgeCount: changesRequestedList.length,
     },
-    { id: 'forwarded', label: 'Forwarded Articles', icon: <SendHorizontal className="h-4 w-4" /> },
-    { id: 'logout', label: 'Logout', icon: <LogOut className="h-4 w-4" /> },
+    { id: 'forwarded', label: isHi ? 'फॉरवर्ड किए गए लेख' : 'Forwarded Articles', icon: <SendHorizontal className="h-4 w-4" /> },
+    { id: 'logout', label: isHi ? 'लॉगआउट' : 'Logout', icon: <LogOut className="h-4 w-4" /> },
   ];
 
   const stats: StatItem[] = [
     {
-      label: 'Total Articles',
+      label: isHi ? 'कुल लेख' : 'Total Articles',
       value: articles.length,
       icon: <FileText className="h-5 w-5" />,
       accent: 'charcoal',
     },
     {
-      label: 'New Submissions',
+      label: isHi ? 'नई प्रस्तुतियां' : 'New Submissions',
       value: newSubmissions.length,
       icon: <Inbox className="h-5 w-5" />,
       accent: 'red',
     },
     {
-      label: 'Under Review',
+      label: isHi ? 'समीक्षाधीन' : 'Under Review',
       value: underReview.length,
       icon: <FilePenLine className="h-5 w-5" />,
       accent: 'amber',
     },
     {
-      label: 'Forwarded to Super Admin',
+      label: isHi ? 'सुपर एडमिन को भेजे गए' : 'Forwarded to Super Admin',
       value: forwardedArticles.length,
       icon: <SendHorizontal className="h-5 w-5" />,
       accent: 'emerald',
@@ -153,51 +155,76 @@ export function EditorDashboard() {
     }
   };
 
-  const handleSaveInlineChanges = () => {
+  const handleSaveInlineChanges = async () => {
     if (!activeReviewArticle) return;
-    editorUpdateArticle(
-      activeReviewArticle.id,
-      {
-        headline: editHeadline,
-        shortDescription: editShortDesc,
-        content: editContent,
-        categoryId: editCategory,
-      },
-      activeReviewArticle.status === 'Submitted to Editor'
-        ? 'Under Editorial Review'
-        : activeReviewArticle.status,
-    );
-    setIsEditingInline(false);
-    showToast('लेख में किए गए बदलाव सुरक्षित कर दिए गए हैं।');
+    try {
+      await editorUpdateArticle(
+        activeReviewArticle.id,
+        {
+          headline: editHeadline,
+          shortDescription: editShortDesc,
+          content: editContent,
+          categoryId: editCategory,
+        },
+        activeReviewArticle.status === 'Submitted to Editor'
+          ? 'Under Editorial Review'
+          : activeReviewArticle.status,
+      );
+      setIsEditingInline(false);
+      setFeedbackError('');
+      showToast(isHi ? 'लेख में किए गए बदलाव सुरक्षित कर दिए गए हैं।' : 'Article changes have been saved.');
+    } catch (error) {
+      setFeedbackError(error instanceof Error ? error.message : 'Failed to save changes.');
+    }
   };
 
-  const handleRequestCorrections = () => {
+  const handleRequestCorrections = async () => {
     if (!activeReviewArticle) return;
     if (feedbackText.trim().length < 8) {
-      setFeedbackError('सुधार का अनुरोध भेजने के लिए कम से कम 8 अक्षरों का फीडबैक लिखना अनिवार्य है।');
+      setFeedbackError(
+        isHi
+          ? 'सुधार का अनुरोध भेजने के लिए कम से कम 8 अक्षरों का फीडबैक लिखना अनिवार्य है।'
+          : 'Feedback must be at least 8 characters to request corrections.',
+      );
       return;
     }
-    editorRequestCorrections(activeReviewArticle.id, feedbackText);
-    setFeedbackError('');
-    showToast('रिपोर्टर को सुधार का अनुरोध भेज दिया गया है।');
+    try {
+      await editorRequestCorrections(activeReviewArticle.id, feedbackText);
+      setFeedbackError('');
+      showToast(isHi ? 'रिपोर्टर को सुधार का अनुरोध भेज दिया गया है।' : 'Correction request sent to the reporter.');
+    } catch (error) {
+      setFeedbackError(error instanceof Error ? error.message : 'Failed to request corrections.');
+    }
   };
 
-  const handleRejectArticle = () => {
+  const handleRejectArticle = async () => {
     if (!activeReviewArticle) return;
     if (feedbackText.trim().length < 8) {
-      setFeedbackError('लेख अस्वीकार करने से पहले ऊपर फीडबैक बॉक्स में स्पष्ट कारण लिखें।');
+      setFeedbackError(
+        isHi
+          ? 'लेख अस्वीकार करने से पहले ऊपर फीडबैक बॉक्स में स्पष्ट कारण लिखें।'
+          : 'Please write a clear rejection reason (at least 8 characters) in the feedback box above.',
+      );
       return;
     }
-    editorRejectArticle(activeReviewArticle.id, feedbackText);
-    setFeedbackError('');
-    showToast('लेख अस्वीकार कर दिया गया है।');
+    try {
+      await editorRejectArticle(activeReviewArticle.id, feedbackText);
+      setFeedbackError('');
+      showToast(isHi ? 'लेख अस्वीकार कर दिया गया है।' : 'Article has been rejected.');
+    } catch (error) {
+      setFeedbackError(error instanceof Error ? error.message : 'Failed to reject article.');
+    }
   };
 
   return (
     <WorkspaceLayout
       role="editor"
-      workspaceTitle="Editor Workspace"
-      workspaceSubtitle="रिपोर्टर समाचार समीक्षा, संपादन एवं प्रकाशन अनुमोदन"
+      workspaceTitle={isHi ? 'संपादक कार्यक्षेत्र' : 'Editor Workspace'}
+      workspaceSubtitle={
+        isHi
+          ? 'रिपोर्टर समाचार समीक्षा, संपादन एवं प्रकाशन अनुमोदन'
+          : 'Reporter story review, editing & publishing approval'
+      }
       navItems={navItems}
       activeTab={activeTab}
       onSelectTab={(tab) => {
@@ -216,7 +243,7 @@ export function EditorDashboard() {
             onClick={() => setToastMsg('')}
             className="text-emerald-800 hover:underline cursor-pointer"
           >
-            बंद करें
+            {isHi ? 'बंद करें' : 'Close'}
           </button>
         </div>
       ) : null}
@@ -231,7 +258,7 @@ export function EditorDashboard() {
               className="inline-flex items-center gap-1.5 rounded border border-[#D0CCC2] bg-white px-3 py-1.5 text-xs font-semibold text-[#252525] hover:border-[#C62828] hover:text-[#C62828] cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span>सूची पर वापस जाएं</span>
+              <span>{isHi ? 'सूची पर वापस जाएं' : 'Back to List'}</span>
             </button>
             <WorkflowStatusBadge status={activeReviewArticle.status} language={language} />
           </div>
@@ -239,7 +266,7 @@ export function EditorDashboard() {
           <div className="rounded-md border border-[#E5E2DA] bg-white p-5 sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E2DA] pb-3">
               <div className="text-xs text-[#595959]">
-                <span className="font-bold text-[#252525]">रिपोर्टर:</span>{' '}
+                <span className="font-bold text-[#252525]">{isHi ? 'रिपोर्टर:' : 'Reporter:'}</span>{' '}
                 {activeReviewArticle.authorName} · {activeReviewArticle.city},{' '}
                 {activeReviewArticle.state} · {activeReviewArticle.submittedAt ?? activeReviewArticle.updatedAt}
               </div>
@@ -249,7 +276,13 @@ export function EditorDashboard() {
                 onClick={() => setIsEditingInline((prev) => !prev)}
               >
                 <FilePenLine className="h-3.5 w-3.5" />
-                {isEditingInline ? 'Preview View' : 'Edit Article'}
+                {isEditingInline
+                  ? isHi
+                    ? 'पूर्वावलोकन देखें'
+                    : 'Preview View'
+                  : isHi
+                    ? 'लेख संपादित करें'
+                    : 'Edit Article'}
               </Button>
             </div>
 
@@ -257,7 +290,7 @@ export function EditorDashboard() {
               <div className="space-y-4">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-[#252525]">
-                    शीर्षक (Headline)
+                    {isHi ? 'शीर्षक' : 'Headline'}
                   </label>
                   <input
                     type="text"
@@ -268,7 +301,7 @@ export function EditorDashboard() {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-[#252525]">
-                    श्रेणी (Category)
+                    {isHi ? 'श्रेणी' : 'Category'}
                   </label>
                   <select
                     value={editCategory}
@@ -284,7 +317,7 @@ export function EditorDashboard() {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-[#252525]">
-                    संक्षिप्त विवरण (Short Description)
+                    {isHi ? 'संक्षिप्त विवरण' : 'Short Description'}
                   </label>
                   <textarea
                     rows={2}
@@ -295,7 +328,7 @@ export function EditorDashboard() {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-[#252525]">
-                    पूर्ण सामग्री (Article Content)
+                    {isHi ? 'पूर्ण सामग्री' : 'Article Content'}
                   </label>
                   <textarea
                     rows={7}
@@ -306,7 +339,7 @@ export function EditorDashboard() {
                 </div>
                 <Button size="md" variant="primary" onClick={handleSaveInlineChanges}>
                   <Save className="h-4 w-4" />
-                  Save Changes
+                  {isHi ? 'बदलाव सहेजें' : 'Save Changes'}
                 </Button>
               </div>
             ) : (
@@ -341,7 +374,9 @@ export function EditorDashboard() {
                 htmlFor="editor-feedback-box"
                 className="mb-1.5 block text-xs font-bold text-[#252525]"
               >
-                संपादकीय टिप्पणी / सुधार निर्देश (Corrections या Rejection के लिए अनिवार्य)
+                {isHi
+                  ? 'संपादकीय टिप्पणी / सुधार निर्देश (सुधार या अस्वीकृति के लिए अनिवार्य)'
+                  : 'Editorial Feedback / Instructions (Required for corrections or rejection)'}
               </label>
               <textarea
                 id="editor-feedback-box"
@@ -351,7 +386,11 @@ export function EditorDashboard() {
                   setFeedbackText(e.target.value);
                   setFeedbackError('');
                 }}
-                placeholder="यदि सुधार चाहिए या लेख अस्वीकार करना है तो यहाँ स्पष्ट संदेश लिखें..."
+                placeholder={
+                  isHi
+                    ? 'यदि सुधार चाहिए या लेख अस्वीकार करना है तो यहाँ स्पष्ट संदेश लिखें...'
+                    : 'Write clear feedback if requesting corrections or rejecting this article...'
+                }
                 className="w-full rounded-md border border-[#D0CCC2] bg-[#FAFAF8] p-3 text-sm focus:border-[#C62828] focus:bg-white focus:outline-none"
               />
               {feedbackError ? (
@@ -361,33 +400,51 @@ export function EditorDashboard() {
               <div className="mt-4 flex flex-wrap gap-2.5">
                 <Button size="sm" variant="outline" onClick={handleRequestCorrections}>
                   <AlertTriangle className="h-3.5 w-3.5 text-amber-700" />
-                  Request Corrections
+                  {isHi ? 'सुधार मांगें' : 'Request Corrections'}
                 </Button>
                 <Button size="sm" variant="secondary" onClick={handleRejectArticle}>
                   <XCircle className="h-3.5 w-3.5" />
-                  Reject Article
+                  {isHi ? 'लेख अस्वीकार करें' : 'Reject Article'}
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => {
-                    editorApproveReview(activeReviewArticle.id);
-                    showToast('संपादकीय समीक्षा स्वीकृत (Editor Approved) कर दी गई है।');
+                  onClick={async () => {
+                    try {
+                      await editorApproveReview(activeReviewArticle.id);
+                      setFeedbackError('');
+                      showToast(
+                        isHi
+                          ? 'संपादकीय समीक्षा स्वीकृत कर दी गई है।'
+                          : 'Editorial review marked as approved.',
+                      );
+                    } catch (error) {
+                      setFeedbackError(error instanceof Error ? error.message : 'Failed to approve review.');
+                    }
                   }}
                 >
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
-                  Approve Editorial Review
+                  {isHi ? 'संपादकीय स्वीकृति दें' : 'Approve Editorial Review'}
                 </Button>
                 <Button
                   size="sm"
                   variant="primary"
-                  onClick={() => {
-                    editorForwardToSuperAdmin(activeReviewArticle.id);
-                    showToast('लेख अंतिम प्रकाशन अनुमोदन के लिए Super Admin को भेज दिया गया है।');
+                  onClick={async () => {
+                    try {
+                      await editorForwardToSuperAdmin(activeReviewArticle.id);
+                      setFeedbackError('');
+                      showToast(
+                        isHi
+                          ? 'लेख अंतिम प्रकाशन अनुमोदन के लिए सुपर एडमिन को भेज दिया गया है।'
+                          : 'Article forwarded to Super Admin for final approval.',
+                      );
+                    } catch (error) {
+                      setFeedbackError(error instanceof Error ? error.message : 'Failed to forward article.');
+                    }
                   }}
                 >
                   <Send className="h-3.5 w-3.5" />
-                  Forward to Super Admin
+                  {isHi ? 'सुपर एडमिन को भेजें' : 'Forward to Super Admin'}
                 </Button>
               </div>
             </div>
@@ -403,40 +460,46 @@ export function EditorDashboard() {
           <div className="rounded-md border border-[#E5E2DA] bg-white p-4 sm:p-5">
             <div className="mb-3 flex items-center justify-between border-b border-[#E5E2DA] pb-2.5">
               <h2 className="hindi-headline text-lg font-bold text-[#252525]">
-                ताज़ा रिपोर्टर प्रस्तुतियां (Incoming Submissions)
+                {isHi ? 'ताज़ा रिपोर्टर प्रस्तुतियां' : 'Incoming Reporter Submissions'}
               </h2>
               <button
                 type="button"
                 onClick={() => setActiveTab('submissions')}
                 className="text-xs font-bold text-[#C62828] hover:underline cursor-pointer"
               >
-                सभी देखें
+                {isHi ? 'सभी देखें' : 'View All'}
               </button>
             </div>
-            <div className="space-y-3">
-              {reporterSubmissions.slice(0, 4).map((art) => (
-                <div
-                  key={art.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#E5E2DA] bg-[#FAFAF8] p-3"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="mb-1 flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-bold text-[#C62828]">
-                        {getCategoryLabel(art.categoryId)}
-                      </span>
-                      <WorkflowStatusBadge status={art.status} language={language} />
+            {reporterSubmissions.length === 0 ? (
+              <p className="py-6 text-center text-sm text-[#6B6B6B]">
+                {isHi ? 'अभी कोई रिपोर्टर प्रस्तुति उपलब्ध नहीं है।' : 'No reporter submissions yet.'}
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {reporterSubmissions.slice(0, 4).map((art) => (
+                  <div
+                    key={art.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#E5E2DA] bg-[#FAFAF8] p-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-1 flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-bold text-[#C62828]">
+                          {getCategoryLabel(art.categoryId)}
+                        </span>
+                        <WorkflowStatusBadge status={art.status} language={language} />
+                      </div>
+                      <p className="text-sm font-bold text-[#252525]">{art.headline}</p>
+                      <p className="text-xs text-[#595959]">
+                        {isHi ? 'रिपोर्टर:' : 'Reporter:'} {art.authorName} · {art.submittedAt ?? art.updatedAt}
+                      </p>
                     </div>
-                    <p className="text-sm font-bold text-[#252525]">{art.headline}</p>
-                    <p className="text-xs text-[#595959]">
-                      रिपोर्टर: {art.authorName} · {art.submittedAt ?? art.updatedAt}
-                    </p>
+                    <Button size="sm" variant="primary" onClick={() => openDetailedReview(art)}>
+                      {isHi ? 'विवरण देखें' : 'View Details'}
+                    </Button>
                   </div>
-                  <Button size="sm" variant="primary" onClick={() => openDetailedReview(art)}>
-                    View Details
-                  </Button>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       ) : null}
@@ -445,43 +508,49 @@ export function EditorDashboard() {
       {!activeReviewArticle && activeTab === 'submissions' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-            रिपोर्टर समाचार प्रस्तुतियां (Reporter Submissions)
+            {isHi ? 'रिपोर्टर समाचार प्रस्तुतियां' : 'Reporter Submissions'}
           </h2>
 
-          <div className="overflow-x-auto rounded-md border border-[#E5E2DA] bg-white">
-            <table className="w-full min-w-[700px] border-collapse text-left text-xs">
-              <thead className="border-b border-[#E5E2DA] bg-[#FAFAF8]">
-                <tr>
-                  <th className="px-4 py-3 font-bold">Headline</th>
-                  <th className="px-4 py-3 font-bold">Reporter</th>
-                  <th className="px-4 py-3 font-bold">Category</th>
-                  <th className="px-4 py-3 font-bold">Date</th>
-                  <th className="px-4 py-3 font-bold">Status</th>
-                  <th className="px-4 py-3 font-bold">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E5E2DA]">
-                {reporterSubmissions.map((art) => (
-                  <tr key={art.id} className="hover:bg-[#FAFAF8]">
-                    <td className="px-4 py-3 font-semibold text-[#252525]">{art.headline}</td>
-                    <td className="px-4 py-3">{art.authorName}</td>
-                    <td className="px-4 py-3">{getCategoryLabel(art.categoryId)}</td>
-                    <td className="px-4 py-3 font-[Inter,sans-serif]">
-                      {art.submittedAt ?? art.updatedAt}
-                    </td>
-                    <td className="px-4 py-3">
-                      <WorkflowStatusBadge status={art.status} language={language} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <Button size="sm" variant="primary" onClick={() => openDetailedReview(art)}>
-                        View Details
-                      </Button>
-                    </td>
+          {reporterSubmissions.length === 0 ? (
+            <div className="rounded-md border border-[#E5E2DA] bg-white p-8 text-center text-sm text-[#6B6B6B]">
+              {isHi ? 'अभी कोई रिपोर्टर प्रस्तुति उपलब्ध नहीं है।' : 'No reporter submissions available.'}
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-md border border-[#E5E2DA] bg-white">
+              <table className="w-full min-w-[700px] border-collapse text-left text-xs">
+                <thead className="border-b border-[#E5E2DA] bg-[#FAFAF8]">
+                  <tr>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'शीर्षक' : 'Headline'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'रिपोर्टर' : 'Reporter'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'श्रेणी' : 'Category'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'तिथि' : 'Date'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'स्थिति' : 'Status'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'कार्रवाई' : 'Action'}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-[#E5E2DA]">
+                  {reporterSubmissions.map((art) => (
+                    <tr key={art.id} className="hover:bg-[#FAFAF8]">
+                      <td className="px-4 py-3 font-semibold text-[#252525]">{art.headline}</td>
+                      <td className="px-4 py-3">{art.authorName}</td>
+                      <td className="px-4 py-3">{getCategoryLabel(art.categoryId)}</td>
+                      <td className="px-4 py-3 font-[Inter,sans-serif]">
+                        {art.submittedAt ?? art.updatedAt}
+                      </td>
+                      <td className="px-4 py-3">
+                        <WorkflowStatusBadge status={art.status} language={language} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <Button size="sm" variant="primary" onClick={() => openDetailedReview(art)}>
+                          {isHi ? 'विवरण देखें' : 'View Details'}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       ) : null}
 
@@ -490,16 +559,16 @@ export function EditorDashboard() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-              मेरे लेख (My Articles)
+              {isHi ? 'मेरे लेख' : 'My Articles'}
             </h2>
             <Button size="sm" onClick={() => setActiveTab('create')}>
               <FilePlus2 className="h-4 w-4" />
-              नया लेख लिखें
+              {isHi ? 'नया लेख लिखें' : 'Create New Article'}
             </Button>
           </div>
           {myArticles.length === 0 ? (
             <div className="rounded-md border border-[#E5E2DA] bg-white p-8 text-center text-sm text-[#6B6B6B]">
-              आपने अभी तक कोई लेख नहीं लिखा है।
+              {isHi ? 'आपने अभी तक कोई लेख नहीं लिखा है।' : 'You have not written any articles yet.'}
             </div>
           ) : (
             <div className="space-y-3">
@@ -519,7 +588,7 @@ export function EditorDashboard() {
                   </div>
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" onClick={() => openDetailedReview(art)}>
-                      Review / Edit
+                      {isHi ? 'समीक्षा / संपादन' : 'Review / Edit'}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setPreviewArticle(art)}>
                       <Eye className="h-4 w-4" />
@@ -536,19 +605,34 @@ export function EditorDashboard() {
       {!activeReviewArticle && activeTab === 'create' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-            नया संपादकीय लेख लिखें (Create New Article)
+            {isHi ? 'नया संपादकीय लेख लिखें' : 'Create New Editorial Article'}
           </h2>
           <ArticleForm
-            secondaryActionLabel="ड्राफ्ट सहेजें (Save Draft)"
-            primaryActionLabel="Super Admin को भेजें (Forward)"
-            onSaveSecondary={(payload) => {
-              saveArticle(payload, 'Draft');
-              showToast('लेख ड्राफ्ट के रूप में सहेजा गया।');
+            secondaryActionLabel={isHi ? 'ड्राफ्ट सहेजें' : 'Save Draft'}
+            primaryActionLabel={isHi ? 'सुपर एडमिन को भेजें' : 'Forward to Super Admin'}
+            submitError={createSubmitError}
+            onSaveSecondary={async (payload) => {
+              setCreateSubmitError('');
+              const result = await saveArticle(payload, 'Draft');
+              if (!result.ok) {
+                setCreateSubmitError(result.message);
+                return;
+              }
+              showToast(isHi ? 'लेख ड्राफ्ट के रूप में सहेजा गया।' : 'Article saved as draft.');
               setActiveTab('my-articles');
             }}
-            onSavePrimary={(payload) => {
-              saveArticle(payload, 'Pending Super Admin Approval');
-              showToast('लेख Super Admin की अंतिम स्वीकृति के लिए भेज दिया गया है।');
+            onSavePrimary={async (payload) => {
+              setCreateSubmitError('');
+              const result = await saveArticle(payload, 'Pending Super Admin Approval');
+              if (!result.ok) {
+                setCreateSubmitError(result.message);
+                return;
+              }
+              showToast(
+                isHi
+                  ? 'लेख सुपर एडमिन की अंतिम स्वीकृति के लिए भेज दिया गया है।'
+                  : 'Article forwarded to Super Admin for final approval.',
+              );
               setActiveTab('forwarded');
             }}
           />
@@ -559,11 +643,11 @@ export function EditorDashboard() {
       {!activeReviewArticle && activeTab === 'changes-requested' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-            सुधार हेतु वापस किए गए लेख (Changes Requested)
+            {isHi ? 'सुधार हेतु वापस किए गए लेख' : 'Changes Requested'}
           </h2>
           {changesRequestedList.length === 0 ? (
             <div className="rounded-md border border-[#E5E2DA] bg-white p-8 text-center text-sm text-[#6B6B6B]">
-              अभी कोई लेख सुधार के लिए लंबित नहीं है।
+              {isHi ? 'अभी कोई लेख सुधार के लिए लंबित नहीं है।' : 'No articles currently awaiting changes.'}
             </div>
           ) : (
             <div className="space-y-3">
@@ -576,15 +660,17 @@ export function EditorDashboard() {
                     <h3 className="text-sm font-bold text-[#252525]">{art.headline}</h3>
                     <WorkflowStatusBadge status={art.status} language={language} />
                   </div>
-                  <p className="mt-1 text-xs text-[#595959]">रिपोर्टर: {art.authorName}</p>
+                  <p className="mt-1 text-xs text-[#595959]">
+                    {isHi ? 'रिपोर्टर:' : 'Reporter:'} {art.authorName}
+                  </p>
                   {art.editorFeedback ? (
                     <p className="mt-2 rounded bg-amber-50 p-2.5 text-xs text-amber-950">
-                      <strong>फीडबैक:</strong> {art.editorFeedback}
+                      <strong>{isHi ? 'फीडबैक:' : 'Feedback:'}</strong> {art.editorFeedback}
                     </p>
                   ) : null}
                   <div className="mt-3">
                     <Button size="sm" variant="outline" onClick={() => openDetailedReview(art)}>
-                      View Details
+                      {isHi ? 'विवरण देखें' : 'View Details'}
                     </Button>
                   </div>
                 </div>
@@ -598,22 +684,24 @@ export function EditorDashboard() {
       {!activeReviewArticle && activeTab === 'forwarded' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-            Super Admin को भेजे गए लेख और अंतिम निर्णय (Forwarded Articles)
+            {isHi ? 'सुपर एडमिन को भेजे गए लेख और अंतिम निर्णय' : 'Forwarded Articles & Final Decisions'}
           </h2>
           {forwardedArticles.length === 0 ? (
             <div className="rounded-md border border-[#E5E2DA] bg-white p-8 text-center text-sm text-[#6B6B6B]">
-              अभी तक कोई लेख Super Admin को नहीं भेजा गया है।
+              {isHi
+                ? 'अभी तक कोई लेख सुपर एडमिन को नहीं भेजा गया है।'
+                : 'No articles have been forwarded to Super Admin yet.'}
             </div>
           ) : (
             <div className="overflow-x-auto rounded-md border border-[#E5E2DA] bg-white">
               <table className="w-full min-w-[680px] border-collapse text-left text-xs">
                 <thead className="border-b border-[#E5E2DA] bg-[#FAFAF8]">
                   <tr>
-                    <th className="px-4 py-3 font-bold">Headline</th>
-                    <th className="px-4 py-3 font-bold">Reporter</th>
-                    <th className="px-4 py-3 font-bold">Updated</th>
-                    <th className="px-4 py-3 font-bold">Final Decision / Status</th>
-                    <th className="px-4 py-3 font-bold">Preview</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'शीर्षक' : 'Headline'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'लेखक' : 'Author'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'अपडेट' : 'Updated'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'अंतिम निर्णय / स्थिति' : 'Final Decision / Status'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'पूर्वावलोकन' : 'Preview'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E5E2DA]">
@@ -631,7 +719,7 @@ export function EditorDashboard() {
                       <td className="px-4 py-3">
                         <Button size="sm" variant="outline" onClick={() => setPreviewArticle(art)}>
                           <Eye className="h-3.5 w-3.5" />
-                          View
+                          {isHi ? 'देखें' : 'View'}
                         </Button>
                       </td>
                     </tr>

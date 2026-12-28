@@ -19,4 +19,14 @@ async function create(id, label) {
   return toCategory(result.rows[0]);
 }
 
-module.exports = { list, create, toCategory };
+async function hasArticles(id) {
+  const result = await query('SELECT 1 FROM articles WHERE category_id = $1 LIMIT 1', [id]);
+  return result.rowCount > 0;
+}
+
+async function remove(id) {
+  const result = await query('DELETE FROM categories WHERE id = $1 RETURNING *', [id]);
+  return result.rows[0] ? toCategory(result.rows[0]) : null;
+}
+
+module.exports = { list, create, hasArticles, remove, toCategory };

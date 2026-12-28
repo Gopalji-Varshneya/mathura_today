@@ -19,7 +19,7 @@ function articleVisibility(article, user) {
   if (article.status === 'Published' || user?.role === 'super_admin') return true;
   if (!user) return false;
   if (user.role === 'reporter') return article.author_id === user.id;
-  if (user.role === 'editor') return article.status !== 'Draft';
+  if (user.role === 'editor') return article.status !== 'Draft' || article.author_id === user.id;
   return false;
 }
 
@@ -163,7 +163,9 @@ const action = asyncHandler(async (req, res) => {
         assignedEditorName: req.user.fullName,
         rejectionReason: null,
       };
-    } else if (action === 'forward' && isEditor && existing.status === 'Editor Approved') {
+    } else if (action === 'forward' && isEditor &&
+      (['Submitted to Editor', 'Under Editorial Review', 'Editor Approved'].includes(existing.status) ||
+        (existing.status === 'Draft' && existing.author_id === req.user.id))) {
       changes = {
         status: 'Pending Super Admin Approval',
         assignedEditorId: req.user.id,

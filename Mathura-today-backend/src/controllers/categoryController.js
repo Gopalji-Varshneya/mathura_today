@@ -19,4 +19,16 @@ const create = asyncHandler(async (req, res) => {
   res.status(201).json({ category });
 });
 
-module.exports = { list, create };
+const remove = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  if (await categoryModel.hasArticles(id)) {
+    throw new AppError(409, 'Cannot delete a category that is used by existing articles.', 'CATEGORY_IN_USE');
+  }
+  const deleted = await categoryModel.remove(id);
+  if (!deleted) {
+    throw new AppError(404, 'Category not found.', 'CATEGORY_NOT_FOUND');
+  }
+  res.status(204).end();
+});
+
+module.exports = { list, create, remove };
