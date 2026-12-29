@@ -9,6 +9,9 @@ const { query } = require('./config/database');
 
 const app = express();
 
+// Trust one reverse-proxy hop (e.g. Coolify / Vercel) so req.ip reflects the client IP for rate limiting without allowing arbitrary IP spoofing.
+app.set('trust proxy', 1);
+
 app.use(helmet());
 const allowedOrigins = process.env.FRONTEND_URL
   ? process.env.FRONTEND_URL.split(',')
