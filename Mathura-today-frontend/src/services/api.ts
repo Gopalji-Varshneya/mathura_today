@@ -1,5 +1,7 @@
+// Vite exposes only variables that start with VITE_
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') || 'http://localhost:3000/api';
+  (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL)?.replace(/\/$/, '') ||
+  'http://localhost:3000/api';
 
 const TOKEN_KEY = 'daily_bharat_api_token';
 
@@ -68,8 +70,8 @@ export async function apiRequest<T>(
       : '';
     throw new ApiError(
       detailText
-        ? `${payload?.message || 'Request failed.'} (${detailText})`
-        : payload?.message || 'The backend request failed.',
+        ? `${payload?.message || `API error ${response.status}`} (${detailText})`
+        : payload?.message || `API error ${response.status}`,
       response.status,
       payload?.code,
       payload?.details,
