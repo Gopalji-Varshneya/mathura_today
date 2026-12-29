@@ -1,7 +1,13 @@
 // Vite exposes only variables that start with VITE_
-const API_BASE_URL =
-  (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL)?.replace(/\/$/, '') ||
-  'http://localhost:3000/api';
+function normalizeApiBaseUrl(rawUrl?: string): string {
+  const trimmed = rawUrl?.trim().replace(/\/+$/, '');
+  if (!trimmed) return 'http://localhost:3000/api';
+  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+}
+
+const API_BASE_URL = normalizeApiBaseUrl(
+  import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL,
+);
 
 const TOKEN_KEY = 'daily_bharat_api_token';
 
@@ -46,7 +52,13 @@ export async function apiRequest<T>(
   const token = getApiToken();
   if (authenticated && token) headers.set('authorization', `Bearer ${token}`);
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const normalizedPath = path.startsWith('/api/')
+    ? path.slice(4)
+    : path === '/api'
+      ? ''
+      : path;
+
+  const response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
     ...options,
     headers,
   });
