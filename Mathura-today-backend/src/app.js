@@ -21,9 +21,14 @@ const allowedOrigins = process.env.FRONTEND_URL
 app.use(cors({ origin: allowedOrigins }));
 app.use(express.json({ limit: '12mb' }));
 app.use(morgan('dev'));
+// Public media, before the rate limiter; the header lets the website's domain display it
+app.use('/uploads', express.static(require('./routes/uploadRoutes').UPLOAD_DIR, {
+  maxAge: '7d',
+  setHeaders: (res) => res.set('Cross-Origin-Resource-Policy', 'cross-origin'),
+}));
 app.use(rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 100,
+  limit: 600, // newsroom use; add a stricter limiter on login/OTP
 }));
 
 app.get('/', (_req, res) => {

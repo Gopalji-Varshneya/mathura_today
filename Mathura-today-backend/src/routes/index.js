@@ -19,6 +19,7 @@ router.get('/health', async (_req, res, next) => {
     next(error);
   }
 });
+router.use('/uploads', require('./uploadRoutes').router);
 router.use('/auth', require('./authRoutes'));
 router.use('/users', require('./userRoutes'));
 router.use('/articles', require('./articleRoutes'));

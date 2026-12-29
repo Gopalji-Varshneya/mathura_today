@@ -4,6 +4,7 @@ import { ProtectedWorkspaceRoute } from './components/dashboard/ProtectedWorkspa
 import { ArticleReaderModal } from './components/home/ArticleReaderModal';
 import { PublicLayout } from './components/layout/PublicLayout';
 import { HomePage } from './pages/HomePage';
+import { QuickUploadPage } from './pages/QuickUploadPage';
 import { PhaseNoticePage } from './pages/PhaseNoticePage';
 import { EditorRegisterPage } from './pages/auth/EditorRegisterPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
@@ -73,6 +74,7 @@ export function App() {
             />,
           )}
         />
+        <Route path="/quick-upload" element={withPublicShell(<QuickUploadPage />)} />
         <Route path="/login" element={withPublicShell(<LoginPage />)} />
         <Route path="/register" element={<Navigate to="/register/reporter" replace />} />
         <Route path="/register/super-admin" element={<Navigate to="/login" replace />} />
