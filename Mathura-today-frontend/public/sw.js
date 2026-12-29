@@ -1,3 +1,7 @@
+// Start a new version at once, without waiting for the app to be closed
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+
 // Receives Android shares, parks them on the phone, then opens /quick-upload
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
