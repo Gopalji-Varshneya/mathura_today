@@ -10,12 +10,16 @@ import { NewsCard } from '../components/ui/NewsCard';
 import { SectionHeading } from '../components/ui/SectionHeading';
 import { useLanguage } from '../context/language-context';
 import { useNewsroom } from '../context/newsroom-context';
-import {
-  EDITIONS,
-  PHOTO_GALLERY,
-  VIDEO_BULLETINS,
-} from '../data/mockNews';
-import type { EditionId, NewsArticle, NewsCategoryId, NewsroomArticle } from '../types/news';
+import { EDITIONS } from '../data/mockNews';
+import type {
+  EditionId,
+  NewsArticle,
+  NewsCategoryId,
+  NewsroomArticle,
+  PhotoGalleryItem,
+  VideoNewsItem,
+} from '../types/news';
+import { toPublicNewsArticle } from '../utils/articleMapper';
 
 interface HomePageProps {
   activeCategory: NewsCategoryId | 'all';
@@ -44,51 +48,13 @@ export function HomePage({
   const trimmedSearch = searchQuery.trim().toLowerCase();
 
   // Merge finally published newsroom articles (approved by Super Admin) at the top of the public feed
-  const allPublicArticles = useMemo(() => {
-    const publishedFromNewsroom: NewsArticle[] = workflowArticles
-      .filter((item: NewsroomArticle) => item.status === 'Published')
-      .map((item: NewsroomArticle) => {
-        const catMeta = categories.find((c) => c.id === item.categoryId);
-        const categoryLabel = catMeta
-          ? catMeta.label
-          : { hi: item.categoryId, en: item.categoryId };
-        const paragraphs = item.content
-          .split(/\n\s*\n/)
-          .map((p) => p.trim())
-          .filter(Boolean);
-
-        return {
-          id: item.id,
-          slug: item.id,
-          title: { hi: item.headline, en: item.headline },
-          subtitle: { hi: item.shortDescription, en: item.shortDescription },
-          summary: { hi: item.shortDescription, en: item.shortDescription },
-          content: {
-            hi: paragraphs.length > 0 ? paragraphs : [item.content],
-            en: paragraphs.length > 0 ? paragraphs : [item.content],
-          },
-          categoryId: item.categoryId,
-          categoryLabel,
-          region: { hi: item.city || item.state, en: item.city || item.state },
-          imageUrl: item.featuredImage || '/images/news-national.jpg',
-          imageCaption: { hi: item.headline, en: item.headline },
-          additionalImages: item.additionalImages,
-          videoUrl: item.videoUrl,
-          sourceLinks: item.sourceLinks,
-          authorName: { hi: item.authorName, en: item.authorName },
-          authorRole: { hi: 'संवाददाता', en: 'Correspondent' },
-          publishedAt: {
-            hi: item.publishedAt ?? item.updatedAt,
-            en: item.publishedAt ?? item.updatedAt,
-          },
-          readTime: { hi: '2 मिनट', en: '2 min read' },
-          isTrending: true,
-          status: 'published',
-        };
-      });
-
-    return publishedFromNewsroom;
-  }, [workflowArticles, categories]);
+  const allPublicArticles = useMemo(
+    () =>
+      workflowArticles
+        .filter((item: NewsroomArticle) => item.status === 'Published')
+        .map((item: NewsroomArticle) => toPublicNewsArticle(item, categories)),
+    [workflowArticles, categories],
+  );
 
   // Filter by regional edition using language-independent EditionId
   const editionFilteredArticles = useMemo(() => {
@@ -140,6 +106,61 @@ export function HomePage({
     if (activeCategory === 'all') return [];
     return allPublicArticles.filter((a) => a.categoryId === activeCategory);
   }, [allPublicArticles, activeCategory]);
+
+  const videoBulletins: VideoNewsItem[] = useMemo(
+    () =>
+      allPublicArticles
+        .filter((a) => {
+          const v = a.videoUrl?.trim() ?? '';
+          return Boolean(v) && !v.startsWith('demo-upload://') && a.showInVideoBulletins !== false;
+        })
+        .sort((a, b) => {
+          const orderDiff =
+            (a.videoBulletinOrder ?? Number.MAX_SAFE_INTEGER) -
+            (b.videoBulletinOrder ?? Number.MAX_SAFE_INTEGER);
+          if (orderDiff !== 0) return orderDiff;
+          return new Date(b.publishedIso || 0).getTime() - new Date(a.publishedIso || 0).getTime();
+        })
+        .slice(0, 8)
+        .map((a) => ({
+          id: a.id,
+          title: a.title,
+          categoryLabel: a.categoryLabel,
+          duration: 'VIDEO',
+          publishedAt: a.publishedAt,
+          thumbnailUrl: a.imageUrl,
+          reporter: a.authorName,
+          summary: a.summary,
+          videoUrl: a.videoUrl,
+          article: a,
+        })),
+    [allPublicArticles],
+  );
+
+  const photoGalleryItems: PhotoGalleryItem[] = useMemo(
+    () =>
+      allPublicArticles
+        .filter((a) => Boolean(a.imageUrl) && a.showInPhotoGallery !== false)
+        .sort((a, b) => {
+          const orderDiff =
+            (a.photoGalleryOrder ?? Number.MAX_SAFE_INTEGER) -
+            (b.photoGalleryOrder ?? Number.MAX_SAFE_INTEGER);
+          if (orderDiff !== 0) return orderDiff;
+          return new Date(b.publishedIso || 0).getTime() - new Date(a.publishedIso || 0).getTime();
+        })
+        .slice(0, 8)
+        .map((a) => ({
+          id: a.id,
+          title: a.title,
+          location: a.region ?? { hi: 'मथुरा', en: 'Mathura' },
+          categoryLabel: a.categoryLabel,
+          imageUrl: a.imageUrl,
+          photographer: a.authorName,
+          caption: a.summary,
+          photoCount: 1 + (a.additionalImages?.length ?? 0),
+        })),
+    [allPublicArticles],
+  );
 
   const activeCategoryMeta = categories.find((c) => c.id === activeCategory);
   const activeEditionMeta = EDITIONS.find((e) => e.id === selectedEdition);
@@ -218,15 +239,17 @@ export function HomePage({
     );
   }
 
-  // Default Full Newspaper Homepage
+  // Default Full Newspaper Homepage (sorted strictly newest published first)
+  const latestSortedEditionArticles = [...editionFilteredArticles].sort(
+    (a, b) =>
+      new Date(b.publishedIso || 0).getTime() - new Date(a.publishedIso || 0).getTime(),
+  );
   const featuredArticle =
-    editionFilteredArticles.find((a) => a.isFeatured) ??
-    editionFilteredArticles[0] ??
+    latestSortedEditionArticles.find((a) => a.isFeatured) ??
+    latestSortedEditionArticles[0] ??
     allPublicArticles[0];
-  const latestArticles = featuredArticle
-    ? editionFilteredArticles.filter((a) => a.id !== featuredArticle.id)
-    : [];
-  const trendingArticles = allPublicArticles.filter((a) => a.isTrending);
+  const latestArticles = latestSortedEditionArticles;
+  const trendingArticles = allPublicArticles;
   const upAndLocalArticles = allPublicArticles.filter((a) => a.categoryId === 'uttar-pradesh');
   const nationalAndIntlArticles = allPublicArticles
     .filter(
@@ -303,12 +326,12 @@ export function HomePage({
 
       {/* Video Bulletins */}
       <div className="border-t border-[#E5E2DA]">
-        <VideoSection videos={VIDEO_BULLETINS} />
+        <VideoSection videos={videoBulletins} onSelectArticle={onSelectArticle} />
       </div>
 
       {/* Photo Gallery */}
       <div className="border-t border-[#E5E2DA]">
-        <PhotoGallerySection items={PHOTO_GALLERY} />
+        <PhotoGallerySection items={photoGalleryItems} />
       </div>
 
       {/* Newsroom Callout */}

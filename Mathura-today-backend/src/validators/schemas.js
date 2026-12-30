@@ -49,21 +49,48 @@ const loginSchema = z.object({
   { message: 'Email or phone is required.', path: ['identifier'] },
 );
 
-const articleSchema = z.object({
-  headline: z.string().trim().min(10).max(300),
-  shortDescription: z.string().trim().min(20).max(1000),
-  content: z.string().trim().min(50).max(100_000),
+const articleFieldShapes = {
+  headline: z.string().trim().min(3).max(300),
+  shortDescription: z.string().trim().max(1000),
+  content: z.string().trim().max(100_000),
   categoryId: z.string().min(1).max(80),
-  state: z.string().trim().min(2).max(120),
-  city: z.string().trim().min(2).max(120),
+  state: z.string().trim().max(120),
+  city: z.string().trim().max(120),
   featuredImage: z.string().max(1_500_000).optional(),
-  additionalImages: z.array(z.string().max(1_500_000)).max(4).default([]),
+  additionalImages: z.array(z.string().max(1_500_000)).max(4),
   videoUrl: z.string().trim().max(8_000_000).optional(),
-  sourceLinks: z.array(z.string().url().max(2048)).max(20).default([]),
+  sourceLinks: z.array(z.string().url().max(2048)).max(20),
   status: z.enum(workflowStatuses).optional(),
+};
+
+const articleSchema = z.object({
+  ...articleFieldShapes,
+  shortDescription: articleFieldShapes.shortDescription.default(''),
+  content: articleFieldShapes.content.default(''),
+  state: articleFieldShapes.state.default(''),
+  city: articleFieldShapes.city.default(''),
+  additionalImages: articleFieldShapes.additionalImages.default([]),
+  sourceLinks: articleFieldShapes.sourceLinks.default([]),
+}).superRefine((data, ctx) => {
+  if ((data.status || 'Draft') === 'Draft') return;
+  if (data.headline.length < 10) {
+    ctx.addIssue({ code: 'custom', path: ['headline'], message: 'Headline must be at least 10 characters.' });
+  }
+  if (data.shortDescription.length < 20) {
+    ctx.addIssue({ code: 'custom', path: ['shortDescription'], message: 'Short description must be at least 20 characters.' });
+  }
+  if (data.content.length < 50) {
+    ctx.addIssue({ code: 'custom', path: ['content'], message: 'Content must be at least 50 characters.' });
+  }
+  if (data.state.length < 2) {
+    ctx.addIssue({ code: 'custom', path: ['state'], message: 'State must be at least 2 characters.' });
+  }
+  if (data.city.length < 2) {
+    ctx.addIssue({ code: 'custom', path: ['city'], message: 'City must be at least 2 characters.' });
+  }
 });
 
-const articlePatchSchema = articleSchema.partial();
+const articlePatchSchema = z.object(articleFieldShapes).partial();
 
 const userStatusSchema = z.object({
   status: z.enum(['approved', 'pending', 'rejected']),
@@ -91,6 +118,15 @@ const articleActionSchema = z.object({
   feedback: z.string().trim().max(1000).optional(),
   reason: z.string().trim().max(1000).optional(),
 });
+
+const showcaseUpdateSchema = z.object({
+  type: z.enum(['video', 'photo']),
+  visible: z.boolean().optional(),
+  position: z.number().int().min(1).max(500).optional(),
+}).refine(
+  (data) => data.visible !== undefined || data.position !== undefined,
+  { message: 'Either visible or position must be provided.' },
+);
 
 function validate(schema) {
   return (req, _res, next) => {
@@ -122,5 +158,6 @@ module.exports = {
   userStatusSchema,
   categorySchema,
   articleActionSchema,
+  showcaseUpdateSchema,
   validate,
 };

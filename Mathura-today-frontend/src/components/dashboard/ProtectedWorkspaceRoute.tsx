@@ -22,7 +22,15 @@ export function ProtectedWorkspaceRoute({
   requiredRole,
   children,
 }: ProtectedWorkspaceRouteProps) {
-  const { currentUser } = useNewsroom();
+  const { currentUser, isAuthLoading } = useNewsroom();
+
+  if (isAuthLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FAFAF8] text-sm font-medium text-[#595959]">
+        Loading workspace...
+      </div>
+    );
+  }
 
   if (!currentUser || currentUser.status !== 'approved') {
     return <Navigate to="/login" replace />;

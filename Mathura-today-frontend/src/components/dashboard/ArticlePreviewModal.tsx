@@ -1,4 +1,5 @@
-import { MapPin, User, X } from 'lucide-react';
+import { Check, MapPin, Share2, User, X } from 'lucide-react';
+import { useState } from 'react';
 import { useLanguage } from '../../context/language-context';
 import { useNewsroom } from '../../context/newsroom-context';
 import type { NewsroomArticle } from '../../types/news';
@@ -18,11 +19,23 @@ export function ArticlePreviewModal({ article, onClose }: ArticlePreviewModalPro
   const { language, pickText } = useLanguage();
   const isHi = language === 'hi';
   const { categories } = useNewsroom();
+  const [copied, setCopied] = useState(false);
 
   if (!article) return null;
 
   const category = categories.find((c) => c.id === article.categoryId);
   const categoryLabel = category ? pickText(category.label) : article.categoryId;
+  const shareUrl = `${window.location.origin}/?article=${encodeURIComponent(article.id)}`;
+
+  const handleCopyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   return (
     <div
@@ -43,14 +56,26 @@ export function ArticlePreviewModal({ article, onClose }: ArticlePreviewModalPro
             </span>
             <WorkflowStatusBadge status={article.status} language={language} />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close preview"
-            className="rounded p-1 text-[#4A4A4A] hover:bg-[#E5E2DA] cursor-pointer"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            {article.status === 'Published' ? (
+              <button
+                type="button"
+                onClick={handleCopyShareLink}
+                className="inline-flex items-center gap-1 rounded border border-[#D0CCC2] bg-white px-2.5 py-1 text-xs font-semibold text-[#252525] hover:border-[#C62828] hover:text-[#C62828] cursor-pointer"
+              >
+                {copied ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Share2 className="h-3.5 w-3.5" />}
+                <span>{copied ? (isHi ? 'लिंक कॉपी हुआ' : 'Link Copied') : isHi ? 'शेयर लिंक कॉपी करें' : 'Copy Share Link'}</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close preview"
+              className="rounded p-1 text-[#4A4A4A] hover:bg-[#E5E2DA] cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <div className="space-y-4 p-4 sm:p-6">

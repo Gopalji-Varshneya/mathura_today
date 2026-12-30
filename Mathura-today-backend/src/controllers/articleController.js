@@ -32,10 +32,20 @@ const list = asyncHandler(async (req, res) => {
     categoryId: req.query.categoryId,
     city: req.query.city,
     search: req.query.search,
+    sort: req.query.sort,
+    period: req.query.period,
     limit: Number.isInteger(requestedLimit) ? Math.max(1, Math.min(requestedLimit, 100)) : 50,
     offset: Number.isInteger(requestedOffset) ? Math.max(0, requestedOffset) : 0,
   });
   res.json({ articles });
+});
+
+const trackView = asyncHandler(async (req, res) => {
+  const views = await articleModel.recordView(req.params.id);
+  if (!views) {
+    throw new AppError(404, 'Article not found.', 'ARTICLE_NOT_FOUND');
+  }
+  res.json({ views });
 });
 
 const getById = asyncHandler(async (req, res) => {
@@ -120,6 +130,26 @@ const update = asyncHandler(async (req, res) => {
     const changes = { ...req.validatedBody, status };
     delete changes.status;
     changes.status = status;
+    if (status !== 'Draft') {
+      const mergedHeadline = (changes.headline ?? existing.headline ?? '').trim();
+      const mergedShortDesc = (changes.shortDescription ?? existing.short_description ?? '').trim();
+      const mergedContent = (changes.content ?? existing.content ?? '').trim();
+      const mergedState = (changes.state ?? existing.state ?? '').trim();
+      const mergedCity = (changes.city ?? existing.city ?? '').trim();
+      if (
+        mergedHeadline.length < 10 ||
+        mergedShortDesc.length < 20 ||
+        mergedContent.length < 50 ||
+        mergedState.length < 2 ||
+        mergedCity.length < 2
+      ) {
+        throw new AppError(
+          400,
+          'Headline (10+ chars), short description (20+ chars), content (50+ chars), state, and city are required before submitting.',
+          'VALIDATION_ERROR',
+        );
+      }
+    }
     if (req.user.role === 'editor') {
       changes.assignedEditorId = req.user.id;
       changes.assignedEditorName = req.user.fullName;
@@ -249,10 +279,32 @@ const action = asyncHandler(async (req, res) => {
     }
 
     const updated = await articleModel.update(existing.id, changes, client);
+    if (action === 'unpublish' || action === 'publish') {
+      await articleModel.rebalanceShowcase('video', client);
+      await articleModel.rebalanceShowcase('photo', client);
+    }
     if (notice) await notificationModel.create(client, notice);
     return updated;
   });
   res.json({ article });
 });
 
-module.exports = { list, getById, create, update, action };
+const updateShowcase = asyncHandler(async (req, res) => {
+  const result = await withTransaction((client) =>
+    articleModel.updateShowcase(req.params.id, req.validatedBody, client),
+  );
+  if (result.error === 'ARTICLE_NOT_FOUND') {
+    throw new AppError(404, 'Article not found.', 'ARTICLE_NOT_FOUND');
+  }
+  if (result.error === 'SHOWCASE_ELIGIBLE_ONLY') {
+    throw new AppError(
+      400,
+      'Only published articles with matching video/photo media can be configured here.',
+      'SHOWCASE_NOT_ELIGIBLE',
+    );
+  }
+  const articles = await articleModel.list({ user: req.user, limit: 100, offset: 0 });
+  res.json({ articles });
+});
+
+module.exports = { list, getById, trackView, create, update, action, updateShowcase };

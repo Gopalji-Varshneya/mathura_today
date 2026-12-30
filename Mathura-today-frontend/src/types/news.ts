@@ -80,8 +80,18 @@ export interface NewsArticle {
   isFeatured?: boolean;
   isTrending?: boolean;
   viewsCount?: number;
+  views24h?: number;
+  viewsWeek?: number;
+  viewsMonth?: number;
+  showInVideoBulletins?: boolean;
+  videoBulletinOrder?: number;
+  showInPhotoGallery?: boolean;
+  photoGalleryOrder?: number;
+  publishedIso?: string;
   status: ArticleStatus;
 }
+
+export type TrendingPeriod = '24h' | 'week' | 'month';
 
 export interface VideoNewsItem {
   id: string;
@@ -92,6 +102,8 @@ export interface VideoNewsItem {
   thumbnailUrl: string;
   reporter: BilingualText;
   summary: BilingualText;
+  videoUrl?: string;
+  article?: NewsArticle;
 }
 
 export interface PhotoGalleryItem {
@@ -141,6 +153,14 @@ export interface NewsroomArticle {
   status: WorkflowStatus;
   editorFeedback?: string;
   rejectionReason?: string;
+  viewsCount?: number;
+  views24h?: number;
+  viewsWeek?: number;
+  viewsMonth?: number;
+  showInVideoBulletins?: boolean;
+  videoBulletinOrder?: number;
+  showInPhotoGallery?: boolean;
+  photoGalleryOrder?: number;
   createdAt: string;
   updatedAt: string;
   submittedAt?: string;

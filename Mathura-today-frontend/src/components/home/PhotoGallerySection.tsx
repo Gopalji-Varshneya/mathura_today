@@ -12,7 +12,8 @@ interface PhotoGallerySectionProps {
  * Editorial photo gallery with interactive lightbox navigation.
  */
 export function PhotoGallerySection({ items }: PhotoGallerySectionProps) {
-  const { pickText, t } = useLanguage();
+  const { language, pickText, t } = useLanguage();
+  const isHi = language === 'hi';
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   const activePhoto = activeIndex !== null ? items[activeIndex] : null;
@@ -31,46 +32,54 @@ export function PhotoGallerySection({ items }: PhotoGallerySectionProps) {
     <section className="py-5 sm:py-6" aria-label={t.gallerySectionTitle}>
       <SectionHeading title={t.gallerySectionTitle} subtitle={t.gallerySectionSubtitle} />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {items.map((item, idx) => {
-          const title = pickText(item.title);
-          const location = pickText(item.location);
-          const categoryLabel = pickText(item.categoryLabel);
+      {items.length === 0 ? (
+        <div className="rounded-md border border-[#E5E2DA] bg-white p-6 text-center text-sm text-[#6B6B6B]">
+          {isHi
+            ? 'अभी कोई फोटो गैलरी प्रकाशित नहीं है। प्रकाशित समाचारों की तस्वीरें यहाँ स्वतः दिखेंगी।'
+            : 'No published photo stories yet. Photos from published articles will appear here automatically.'}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {items.map((item, idx) => {
+            const title = pickText(item.title);
+            const location = pickText(item.location);
+            const categoryLabel = pickText(item.categoryLabel);
 
-          return (
-            <article
-              key={item.id}
-              onClick={() => setActiveIndex(idx)}
-              className="group cursor-pointer overflow-hidden rounded-md border border-[#E5E2DA] bg-white shadow-[0_1px_3px_rgba(37,37,37,0.06)] transition-colors hover:border-[#C62828]/40"
-            >
-              <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F3F1EC]">
-                <img
-                  src={item.imageUrl}
-                  alt={title}
-                  loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                />
-                <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded bg-[#252525]/85 px-2 py-0.5 text-[11px] font-semibold text-white">
-                  <Camera className="h-3 w-3" />
-                  {item.photoCount} {t.photosUnit}
-                </span>
-                <span className="absolute left-2 top-2 rounded bg-[#C62828] px-2 py-0.5 text-[10px] font-bold text-white">
-                  {categoryLabel}
-                </span>
-              </div>
-              <div className="p-3.5">
-                <h3 className="hindi-headline line-clamp-2 text-sm font-bold text-[#252525] group-hover:text-[#C62828] sm:text-[15px]">
-                  {title}
-                </h3>
-                <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-[#6B6B6B]">
-                  <MapPin className="h-3 w-3 text-[#C62828]" />
-                  {location}
-                </p>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+            return (
+              <article
+                key={item.id}
+                onClick={() => setActiveIndex(idx)}
+                className="group cursor-pointer overflow-hidden rounded-md border border-[#E5E2DA] bg-white shadow-[0_1px_3px_rgba(37,37,37,0.06)] transition-colors hover:border-[#C62828]/40"
+              >
+                <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F3F1EC]">
+                  <img
+                    src={item.imageUrl}
+                    alt={title}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
+                  <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded bg-[#252525]/85 px-2 py-0.5 text-[11px] font-semibold text-white">
+                    <Camera className="h-3 w-3" />
+                    {item.photoCount} {t.photosUnit}
+                  </span>
+                  <span className="absolute left-2 top-2 rounded bg-[#C62828] px-2 py-0.5 text-[10px] font-bold text-white">
+                    {categoryLabel}
+                  </span>
+                </div>
+                <div className="p-3.5">
+                  <h3 className="hindi-headline line-clamp-2 text-sm font-bold text-[#252525] group-hover:text-[#C62828] sm:text-[15px]">
+                    {title}
+                  </h3>
+                  <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-[#6B6B6B]">
+                    <MapPin className="h-3 w-3 text-[#C62828]" />
+                    {location}
+                  </p>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
       {/* Lightbox Modal */}
       {activePhoto ? (

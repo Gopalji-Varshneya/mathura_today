@@ -12,6 +12,7 @@ import {
   UserCircle2,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ArticleForm } from '../../components/dashboard/ArticleForm';
 import { ArticlePreviewModal } from '../../components/dashboard/ArticlePreviewModal';
 import { StatsGrid, type StatItem } from '../../components/dashboard/StatsGrid';
@@ -37,6 +38,16 @@ type ReporterTab =
   | 'published'
   | 'profile';
 
+const VALID_REPORTER_TABS: ReporterTab[] = [
+  'overview',
+  'submit',
+  'submissions',
+  'drafts',
+  'changes-requested',
+  'published',
+  'profile',
+];
+
 /**
  * Dedicated News Reporter Workspace (/dashboard/reporter).
  * Allows drafting, submitting new reports with media, tracking editorial status,
@@ -47,7 +58,12 @@ export function ReporterDashboard() {
   const isHi = language === 'hi';
   const { currentUser, articles, saveArticle } = useNewsroom();
 
-  const [activeTab, setActiveTab] = useState<ReporterTab>('overview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab') as ReporterTab | null;
+  const activeTab: ReporterTab = rawTab && VALID_REPORTER_TABS.includes(rawTab) ? rawTab : 'overview';
+  const setActiveTab = (tab: ReporterTab) => {
+    setSearchParams(tab === 'overview' ? {} : { tab }, { replace: true });
+  };
   const [editingArticle, setEditingArticle] = useState<NewsroomArticle | null>(null);
   const [previewArticle, setPreviewArticle] = useState<NewsroomArticle | null>(null);
   const [toastMsg, setToastMsg] = useState('');

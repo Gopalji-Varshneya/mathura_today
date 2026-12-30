@@ -1,3 +1,5 @@
+import type { NewsroomUser } from '../types/news';
+
 // Vite exposes only variables that start with VITE_
 function normalizeApiBaseUrl(rawUrl?: string): string {
   const trimmed = rawUrl?.trim().replace(/\/+$/, '');
@@ -10,6 +12,7 @@ const API_BASE_URL = normalizeApiBaseUrl(
 );
 
 const TOKEN_KEY = 'daily_bharat_api_token';
+const CACHED_USER_KEY = 'mathura_today_cached_user';
 
 export interface ApiErrorPayload {
   message?: string;
@@ -36,7 +39,32 @@ export function getApiToken(): string | null {
 
 export function setApiToken(token: string | null): void {
   if (token) window.localStorage.setItem(TOKEN_KEY, token);
-  else window.localStorage.removeItem(TOKEN_KEY);
+  else {
+    window.localStorage.removeItem(TOKEN_KEY);
+    window.localStorage.removeItem(CACHED_USER_KEY);
+  }
+}
+
+export function getCachedUser(): NewsroomUser | null {
+  try {
+    const raw = window.localStorage.getItem(CACHED_USER_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as NewsroomUser;
+  } catch {
+    return null;
+  }
+}
+
+export function setCachedUser(user: NewsroomUser | null): void {
+  if (user) {
+    try {
+      window.localStorage.setItem(CACHED_USER_KEY, JSON.stringify(user));
+    } catch {
+      // Ignore storage quota errors for optional cache
+    }
+  } else {
+    window.localStorage.removeItem(CACHED_USER_KEY);
+  }
 }
 
 export async function apiRequest<T>(

@@ -78,6 +78,11 @@ CREATE TABLE IF NOT EXISTS articles (
   ),
   editor_feedback TEXT,
   rejection_reason TEXT,
+  views_count INTEGER NOT NULL DEFAULT 0,
+  show_in_video_bulletins BOOLEAN NOT NULL DEFAULT TRUE,
+  video_bulletin_order INTEGER,
+  show_in_photo_gallery BOOLEAN NOT NULL DEFAULT TRUE,
+  photo_gallery_order INTEGER,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   submitted_at TIMESTAMPTZ,
@@ -87,6 +92,15 @@ CREATE TABLE IF NOT EXISTS articles (
 CREATE INDEX IF NOT EXISTS articles_status_published_idx ON articles (status, published_at DESC);
 CREATE INDEX IF NOT EXISTS articles_author_created_idx ON articles (author_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS articles_category_idx ON articles (category_id);
+
+CREATE TABLE IF NOT EXISTS article_views (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  article_id UUID NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+  viewed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS article_views_article_viewed_idx
+  ON article_views (article_id, viewed_at DESC);
 
 CREATE TABLE IF NOT EXISTS notifications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

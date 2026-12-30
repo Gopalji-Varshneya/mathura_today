@@ -1,35 +1,12 @@
 import { ExternalLink, Video } from 'lucide-react';
 import { useLanguage } from '../../context/language-context';
+import { getYouTubeEmbedUrl, isDirectVideoSource } from '../../utils/videoMedia';
 
 interface ArticleMediaBlockProps {
   title: string;
   additionalImages?: string[];
   videoUrl?: string;
   sourceLinks?: string[];
-}
-
-function getYouTubeEmbedUrl(rawUrl: string): string | null {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.hostname.includes('youtu.be')) {
-      const id = parsed.pathname.replace(/^\//, '').split('/')[0];
-      return id ? `https://www.youtube.com/embed/${id}` : null;
-    }
-    if (parsed.hostname.includes('youtube.com')) {
-      const v = parsed.searchParams.get('v');
-      if (v) return `https://www.youtube.com/embed/${v}`;
-      const shortsMatch = parsed.pathname.match(/\/shorts\/([^/?]+)/);
-      if (shortsMatch?.[1]) return `https://www.youtube.com/embed/${shortsMatch[1]}`;
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
-function isDirectVideoSource(rawUrl: string): boolean {
-  if (rawUrl.startsWith('data:video/')) return true;
-  return /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(rawUrl);
 }
 
 /**

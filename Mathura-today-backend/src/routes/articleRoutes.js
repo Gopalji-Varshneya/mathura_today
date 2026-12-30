@@ -6,6 +6,7 @@ const {
   articleActionSchema,
   articlePatchSchema,
   articleSchema,
+  showcaseUpdateSchema,
   validate,
 } = require('../validators/schemas');
 
@@ -21,8 +22,11 @@ router.get('/:id', validateUuid('id'), (req, res, next) => {
   return authenticate(req, res, next);
 }, articleController.getById);
 
+router.post('/:id/view', validateUuid('id'), articleController.trackView);
+
 router.post('/', authenticate, authorize('reporter', 'editor', 'super_admin'), validate(articleSchema), articleController.create);
 router.patch('/:id', authenticate, authorize('reporter', 'editor', 'super_admin'), validateUuid('id'), validate(articlePatchSchema), articleController.update);
 router.post('/:id/actions', authenticate, authorize('editor', 'super_admin'), validateUuid('id'), validate(articleActionSchema), articleController.action);
+router.patch('/:id/showcase', authenticate, authorize('super_admin'), validateUuid('id'), validate(showcaseUpdateSchema), articleController.updateShowcase);
 
 module.exports = router;

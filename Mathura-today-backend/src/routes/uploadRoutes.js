@@ -24,7 +24,7 @@ const upload = multer({
 }).array('files', 6);
 
 const router = express.Router();
-router.post('/', authenticate, authorize('reporter', 'editor'), (req, res) => {
+router.post('/', authenticate, authorize('reporter', 'editor', 'super_admin'), (req, res) => {
   upload(req, res, (error) => {
     if (error) return res.status(400).json({ error: { message: error.message } });
     const base = process.env.PUBLIC_API_URL || `${req.protocol}://${req.get('host')}`;

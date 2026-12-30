@@ -53,12 +53,16 @@ export function ArticleForm({
   );
   const [videoFileName, setVideoFileName] = useState<string>('');
   const [mediaNotice, setMediaNotice] = useState<string>('');
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
 
   const schema = useMemo(() => createArticleFormSchema(language), [language]);
 
   const {
     register,
     handleSubmit,
+    getValues,
+    setError,
+    clearErrors,
     setValue,
     watch,
     formState: { errors, isSubmitting },
@@ -178,6 +182,46 @@ export function ArticleForm({
       videoUrl: values.videoUrl,
       sourceLinks,
     };
+  };
+
+  const handleSaveDraftClick = async () => {
+    const vals = getValues();
+    clearErrors();
+    if (vals.headline.trim().length < 3) {
+      setError('headline', {
+        type: 'manual',
+        message: isHi ? 'ड्राफ्ट सहेजने के लिए कम से कम 3 अक्षरों का शीर्षक लिखें' : 'Enter a headline (at least 3 characters) to save as draft',
+      });
+      return;
+    }
+    const rawSources = (vals.sourceLinksText ?? '')
+      .split(/\n|,/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const allUrlsValid = rawSources.every((link) => {
+      try {
+        const parsed = new URL(link);
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    });
+    if (!allUrlsValid) {
+      setError('sourceLinksText', {
+        type: 'manual',
+        message: isHi
+          ? 'कृपया प्रत्येक स्रोत लिंक https:// या http:// के साथ मान्य URL के रूप में लिखें'
+          : 'Please enter each source link as a valid URL starting with https:// or http://',
+      });
+      return;
+    }
+
+    setIsSavingDraft(true);
+    try {
+      await onSaveSecondary(buildPayload(vals));
+    } finally {
+      setIsSavingDraft(false);
+    }
   };
 
   return (
@@ -477,20 +521,32 @@ export function ArticleForm({
           <Button
             type="button"
             variant="outline"
-            disabled={isSubmitting}
-            onClick={handleSubmit((vals) => onSaveSecondary(buildPayload(vals)))}
+            disabled={isSubmitting || isSavingDraft}
+            onClick={handleSaveDraftClick}
           >
             <Save className="h-4 w-4" />
-            <span>{secondaryActionLabel}</span>
+            <span>
+              {isSavingDraft
+                ? isHi
+                  ? 'सहेजा जा रहा है...'
+                  : 'Saving...'
+                : secondaryActionLabel}
+            </span>
           </Button>
           <Button
             type="button"
             variant="primary"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isSavingDraft}
             onClick={handleSubmit((vals) => onSavePrimary(buildPayload(vals)))}
           >
             <Send className="h-4 w-4" />
-            <span>{primaryActionLabel}</span>
+            <span>
+              {isSubmitting
+                ? isHi
+                  ? 'भेजा जा रहा है...'
+                  : 'Submitting...'
+                : primaryActionLabel}
+            </span>
           </Button>
         </div>
 

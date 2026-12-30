@@ -1,4 +1,4 @@
-import { Clock, MapPin, Share2, User, X } from 'lucide-react';
+import { Check, Clock, Copy, MapPin, MessageCircle, Share2, User, X } from 'lucide-react';
 import { useState } from 'react';
 import { useLanguage } from '../../context/language-context';
 import type { NewsArticle } from '../../types/news';
@@ -15,21 +15,41 @@ interface ArticleReaderModalProps {
  */
 export function ArticleReaderModal({ article, onClose }: ArticleReaderModalProps) {
   const { language, pickText, t } = useLanguage();
+  const isHi = language === 'hi';
   const [copied, setCopied] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   if (!article) return null;
 
   const title = pickText(article.title);
   const subtitle = pickText(article.subtitle);
   const paragraphs = article.content[language];
+  const shareUrl = `${window.location.origin}/?article=${encodeURIComponent(article.id)}`;
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(`${title} — Mathura Today\n${shareUrl}`)}`;
 
-  const handleShare = async () => {
+  const copyShareLink = async () => {
     try {
-      await navigator.clipboard.writeText(`${title} — Mathura Today`);
+      await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      window.setTimeout(() => setCopied(false), 2500);
     } catch {
       setCopied(false);
+    }
+  };
+
+  const handleShare = async () => {
+    setShareOpen((prev) => !prev);
+    await copyShareLink();
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `${title} — Mathura Today`,
+          text: subtitle || title,
+          url: shareUrl,
+        });
+      } catch {
+        // User dismissed native share sheet; inline share bar remains visible with copied link
+      }
     }
   };
 
@@ -62,7 +82,7 @@ export function ArticleReaderModal({ article, onClose }: ArticleReaderModalProps
               onClick={handleShare}
               className="inline-flex items-center gap-1 rounded border border-[#D0CCC2] bg-white px-2.5 py-1 text-xs font-semibold text-[#252525] hover:border-[#C62828] hover:text-[#C62828] cursor-pointer"
             >
-              <Share2 className="h-3.5 w-3.5" />
+              {copied ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Share2 className="h-3.5 w-3.5" />}
               <span>{copied ? t.copiedLabel : t.shareLabel}</span>
             </button>
             <button
@@ -75,6 +95,42 @@ export function ArticleReaderModal({ article, onClose }: ArticleReaderModalProps
             </button>
           </div>
         </div>
+
+        {shareOpen ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E2DA] bg-[#FDF1F1]/70 px-4 py-2.5 text-xs sm:px-6">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="shrink-0 font-bold text-[#252525]">
+                {isHi ? 'शेयर लिंक:' : 'Share Link:'}
+              </span>
+              <input
+                type="text"
+                readOnly
+                value={shareUrl}
+                onFocus={(e) => e.currentTarget.select()}
+                className="min-w-0 flex-1 rounded border border-[#D0CCC2] bg-white px-2.5 py-1 font-[Inter,sans-serif] text-[11px] text-[#252525] focus:outline-none"
+              />
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={copyShareLink}
+                className="inline-flex items-center gap-1 rounded border border-[#D0CCC2] bg-white px-2.5 py-1 font-semibold text-[#252525] hover:border-[#C62828] hover:text-[#C62828] cursor-pointer"
+              >
+                {copied ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
+                <span>{copied ? t.copiedLabel : isHi ? 'लिंक कॉपी करें' : 'Copy Link'}</span>
+              </button>
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded bg-[#25D366] px-2.5 py-1 font-semibold text-white hover:bg-[#1EB954]"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                <span>WhatsApp</span>
+              </a>
+            </div>
+          </div>
+        ) : null}
 
         <div className="p-4 sm:p-6">
           <h1

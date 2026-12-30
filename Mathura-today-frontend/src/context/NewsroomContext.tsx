@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ApiError, apiRequest, getApiToken, setApiToken } from '../services/api';
+import {
+  ApiError,
+  apiRequest,
+  getApiToken,
+  getCachedUser,
+  setApiToken,
+  setCachedUser,
+} from '../services/api';
 import type {
   AccountStatus,
   NewsCategory,
@@ -37,14 +44,33 @@ const EMPTY_STATE: State = {
 };
 
 export function NewsroomProvider({ children }: NewsroomProviderProps) {
-  const [state, setState] = useState<State>(EMPTY_STATE);
+  const [state, setState] = useState<State>(() => ({
+    ...EMPTY_STATE,
+    currentUser: getApiToken() ? getCachedUser() : null,
+  }));
+  const [isAuthLoading, setIsAuthLoading] = useState(() =>
+    Boolean(getApiToken()) && !getCachedUser(),
+  );
   const [isPublicLoading, setIsPublicLoading] = useState(true);
+
+  const upsertArticleInState = useCallback((article: NewsroomArticle) => {
+    setState((prev) => {
+      const exists = prev.articles.some((a) => a.id === article.id);
+      return {
+        ...prev,
+        articles: exists
+          ? prev.articles.map((a) => (a.id === article.id ? article : a))
+          : [article, ...prev.articles],
+      };
+    });
+  }, []);
 
   const refreshPublicData = useCallback(async () => {
     try {
+      const hasToken = Boolean(getApiToken());
       const [categoryResponse, articleResponse] = await Promise.all([
         apiRequest<{ categories: NewsCategory[] }>('/categories', {}, false),
-        apiRequest<{ articles: NewsroomArticle[] }>('/articles', {}, false),
+        apiRequest<{ articles: NewsroomArticle[] }>('/articles', {}, hasToken),
       ]);
       setState((prev) => ({
         ...prev,
@@ -75,16 +101,43 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     }));
   }, []);
 
-  useEffect(() => {
-    refreshPublicData().catch((error) => console.error('Failed to load public data:', error));
+  const refreshNotifications = useCallback(async () => {
+    const notificationResponse = await apiRequest<{ notifications: NewsroomNotification[] }>('/notifications');
+    setState((prev) => ({
+      ...prev,
+      notifications: notificationResponse.notifications,
+    }));
+  }, []);
 
-    if (!getApiToken()) return;
-    apiRequest<{ user: NewsroomUser }>('/auth/me')
-      .then(async ({ user }) => {
-        setState((prev) => ({ ...prev, currentUser: user }));
+  useEffect(() => {
+    if (!getApiToken()) {
+      refreshPublicData().catch((error) => console.error('Failed to load public data:', error));
+      return;
+    }
+
+    Promise.all([
+      apiRequest<{ categories: NewsCategory[] }>('/categories', {}, false),
+      apiRequest<{ user: NewsroomUser }>('/auth/me'),
+    ])
+      .then(async ([categoryResponse, { user }]) => {
+        setCachedUser(user);
+        setState((prev) => ({
+          ...prev,
+          categories: categoryResponse.categories,
+          currentUser: user,
+        }));
+        setIsAuthLoading(false);
+        setIsPublicLoading(false);
         await refreshAuthenticatedData(user);
       })
-      .catch(() => setApiToken(null));
+      .catch((error) => {
+        if (error instanceof ApiError && error.status === 401) {
+          setApiToken(null);
+          setState((prev) => ({ ...prev, currentUser: null }));
+        }
+        setIsAuthLoading(false);
+        refreshPublicData().catch((err) => console.error('Failed to load public data:', err));
+      });
   }, [refreshPublicData, refreshAuthenticatedData]);
 
   const loginWithCredentials = useCallback(async (
@@ -101,9 +154,10 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
         false,
       );
       setApiToken(response.token);
+      setCachedUser(response.user);
+      setIsAuthLoading(false);
       setState((prev) => ({ ...prev, currentUser: response.user }));
       await refreshAuthenticatedData(response.user);
-      await refreshPublicData();
       return { ok: true, user: response.user };
     } catch (error) {
       if (error instanceof ApiError) {
@@ -118,7 +172,7 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
       }
       return { ok: false, reason: 'invalid_credentials' };
     }
-  }, [refreshAuthenticatedData, refreshPublicData]);
+  }, [refreshAuthenticatedData]);
 
   const logout = useCallback(async () => {
     try {
@@ -226,8 +280,10 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
         payload.id ? `/articles/${payload.id}` : '/articles',
         { method: payload.id ? 'PATCH' : 'POST', body: JSON.stringify(body) },
       );
-      await refreshAuthenticatedData(state.currentUser);
-      await refreshPublicData();
+      upsertArticleInState(response.article);
+      if (targetStatus !== 'Draft') {
+        void refreshNotifications().catch(() => {});
+      }
       return { ok: true, article: response.article };
     } catch (error) {
       console.error('Failed to save article:', error);
@@ -246,33 +302,37 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
             : 'लेख सहेजने में त्रुटि हुई। कृपया पुनः प्रयास करें।',
       };
     }
-  }, [refreshAuthenticatedData, refreshPublicData, state.currentUser]);
+  }, [refreshNotifications, state.currentUser, upsertArticleInState]);
 
   const runArticleAction = useCallback(async (
     articleId: string,
     action: string,
     extra: Record<string, string> = {},
   ) => {
-    await apiRequest(`/articles/${articleId}/actions`, {
+    const response = await apiRequest<{ article: NewsroomArticle }>(`/articles/${articleId}/actions`, {
       method: 'POST',
       body: JSON.stringify({ action, ...extra }),
     });
-    if (state.currentUser) await refreshAuthenticatedData(state.currentUser);
-    await refreshPublicData();
-  }, [refreshAuthenticatedData, refreshPublicData, state.currentUser]);
+    upsertArticleInState(response.article);
+    if (state.currentUser) {
+      void refreshNotifications().catch(() => {});
+    }
+  }, [refreshNotifications, state.currentUser, upsertArticleInState]);
 
   const editorUpdateArticle = useCallback(async (
     articleId: string,
     updates: Partial<ArticleUpsertPayload>,
     nextStatus?: WorkflowStatus,
   ) => {
-    await apiRequest(`/articles/${articleId}`, {
+    const response = await apiRequest<{ article: NewsroomArticle }>(`/articles/${articleId}`, {
       method: 'PATCH',
       body: JSON.stringify({ ...updates, status: nextStatus }),
     });
-    if (state.currentUser) await refreshAuthenticatedData(state.currentUser);
-    await refreshPublicData();
-  }, [refreshAuthenticatedData, refreshPublicData, state.currentUser]);
+    upsertArticleInState(response.article);
+    if (state.currentUser && nextStatus && nextStatus !== 'Draft') {
+      void refreshNotifications().catch(() => {});
+    }
+  }, [refreshNotifications, state.currentUser, upsertArticleInState]);
 
   const editorRequestCorrections = useCallback(
     (articleId: string, feedback: string) =>
@@ -328,9 +388,70 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
   }, [refreshAuthenticatedData, state.currentUser]);
 
   const resetDemoData = useCallback(async () => {
+    if (state.currentUser) {
+      const [categoryResponse] = await Promise.all([
+        apiRequest<{ categories: NewsCategory[] }>('/categories', {}, false),
+        refreshAuthenticatedData(state.currentUser),
+      ]);
+      setState((prev) => ({
+        ...prev,
+        categories: categoryResponse.categories,
+      }));
+      return;
+    }
     await refreshPublicData();
-    if (state.currentUser) await refreshAuthenticatedData(state.currentUser);
   }, [refreshAuthenticatedData, refreshPublicData, state.currentUser]);
+
+  const trackArticleView = useCallback(async (articleId: string) => {
+    try {
+      const response = await apiRequest<{
+        views: {
+          viewsCount: number;
+          views24h: number;
+          viewsWeek: number;
+          viewsMonth: number;
+        };
+      }>(`/articles/${encodeURIComponent(articleId)}/view`, { method: 'POST' }, false);
+      if (response?.views) {
+        setState((prev) => ({
+          ...prev,
+          articles: prev.articles.map((art) =>
+            art.id === articleId
+              ? {
+                  ...art,
+                  viewsCount: response.views.viewsCount,
+                  views24h: response.views.views24h,
+                  viewsWeek: response.views.viewsWeek,
+                  viewsMonth: response.views.viewsMonth,
+                }
+              : art,
+          ),
+        }));
+      }
+    } catch {
+      // Ignore view-tracking errors so reading experience is never interrupted
+    }
+  }, []);
+
+  const updateArticleShowcase = useCallback(async (
+    articleId: string,
+    type: 'video' | 'photo',
+    updates: { visible?: boolean; position?: number },
+  ) => {
+    const response = await apiRequest<{ articles: NewsroomArticle[] }>(
+      `/articles/${encodeURIComponent(articleId)}/showcase`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ type, ...updates }),
+      },
+    );
+    if (response?.articles) {
+      setState((prev) => ({
+        ...prev,
+        articles: response.articles,
+      }));
+    }
+  }, []);
 
   const value = useMemo(() => ({
     users: state.users,
@@ -338,6 +459,7 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     categories: state.categories,
     notifications: state.notifications,
     currentUser: state.currentUser,
+    isAuthLoading,
     isPublicLoading,
     loginWithCredentials,
     logout,
@@ -359,8 +481,11 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     deleteCategory,
     markNotificationsRead,
     resetDemoData,
+    trackArticleView,
+    updateArticleShowcase,
   }), [
     state,
+    isAuthLoading,
     isPublicLoading,
     loginWithCredentials,
     logout,
@@ -382,6 +507,8 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     deleteCategory,
     markNotificationsRead,
     resetDemoData,
+    trackArticleView,
+    updateArticleShowcase,
   ]);
 
   return <NewsroomContext.Provider value={value}>{children}</NewsroomContext.Provider>;

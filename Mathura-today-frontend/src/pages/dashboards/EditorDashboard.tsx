@@ -15,6 +15,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ArticleForm } from '../../components/dashboard/ArticleForm';
 import { ArticlePreviewModal } from '../../components/dashboard/ArticlePreviewModal';
 import { StatsGrid, type StatItem } from '../../components/dashboard/StatsGrid';
@@ -36,6 +37,15 @@ type EditorTab =
   | 'changes-requested'
   | 'forwarded';
 
+const VALID_EDITOR_TABS: EditorTab[] = [
+  'overview',
+  'submissions',
+  'my-articles',
+  'create',
+  'changes-requested',
+  'forwarded',
+];
+
 /**
  * Dedicated Editor Workspace (/dashboard/editor).
  * Supports reviewing & editing Reporter submissions, requesting corrections with mandatory feedback,
@@ -56,7 +66,12 @@ export function EditorDashboard() {
     editorForwardToSuperAdmin,
   } = useNewsroom();
 
-  const [activeTab, setActiveTab] = useState<EditorTab>('overview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab') as EditorTab | null;
+  const activeTab: EditorTab = rawTab && VALID_EDITOR_TABS.includes(rawTab) ? rawTab : 'overview';
+  const setActiveTab = (tab: EditorTab) => {
+    setSearchParams(tab === 'overview' ? {} : { tab }, { replace: true });
+  };
   const [reviewArticleId, setReviewArticleId] = useState<string | null>(null);
   const [isEditingInline, setIsEditingInline] = useState(false);
   const [editHeadline, setEditHeadline] = useState('');

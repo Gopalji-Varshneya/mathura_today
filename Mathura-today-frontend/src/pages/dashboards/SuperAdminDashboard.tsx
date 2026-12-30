@@ -1,14 +1,17 @@
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   CheckCircle2,
   ClipboardCheck,
   Eye,
+  EyeOff,
   FileCheck2,
   FilePenLine,
-  FilePlus2,
   FileText,
   FolderKanban,
+  Images,
   Inbox,
   LayoutDashboard,
   LogOut,
@@ -19,11 +22,12 @@ import {
   Trash2,
   UserCheck,
   Users,
+  Video,
   X,
   XCircle,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { ArticleForm } from '../../components/dashboard/ArticleForm';
+import { useSearchParams } from 'react-router-dom';
 import { ArticlePreviewModal } from '../../components/dashboard/ArticlePreviewModal';
 import { StatsGrid, type StatItem } from '../../components/dashboard/StatsGrid';
 import {
@@ -45,11 +49,23 @@ type AdminTab =
   | 'submissions'
   | 'approvals'
   | 'published'
-  | 'my-articles'
-  | 'create'
+  | 'video-bulletins'
+  | 'photo-gallery'
   | 'editors'
   | 'reporters'
   | 'categories';
+
+const VALID_ADMIN_TABS: AdminTab[] = [
+  'overview',
+  'submissions',
+  'approvals',
+  'published',
+  'video-bulletins',
+  'photo-gallery',
+  'editors',
+  'reporters',
+  'categories',
+];
 
 type StaffStatusFilter = 'all' | 'approved' | 'pending' | 'rejected';
 
@@ -62,25 +78,29 @@ export function SuperAdminDashboard() {
   const { language, pickText } = useLanguage();
   const isHi = language === 'hi';
   const {
-    currentUser,
     users,
     articles,
     categories,
     approveRegistration,
     rejectRegistration,
     setUserAccountStatus,
-    saveArticle,
     editorUpdateArticle,
     editorRequestCorrections,
     editorApproveReview,
     superAdminApproveAndPublish,
     superAdminRejectArticle,
     superAdminUnpublishArticle,
+    updateArticleShowcase,
     addCategory,
     deleteCategory,
   } = useNewsroom();
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab') as AdminTab | null;
+  const activeTab: AdminTab = rawTab && VALID_ADMIN_TABS.includes(rawTab) ? rawTab : 'overview';
+  const setActiveTab = (tab: AdminTab) => {
+    setSearchParams(tab === 'overview' ? {} : { tab }, { replace: true });
+  };
   const [staffFilter, setStaffFilter] = useState<StaffStatusFilter>('all');
   const [staffSearchQuery, setStaffSearchQuery] = useState('');
   const [articleSearchQuery, setArticleSearchQuery] = useState('');
@@ -93,7 +113,6 @@ export function SuperAdminDashboard() {
   const [editCategory, setEditCategory] = useState<NewsCategoryId>('uttar-pradesh');
   const [feedbackText, setFeedbackText] = useState('');
   const [feedbackError, setFeedbackError] = useState('');
-  const [createSubmitError, setCreateSubmitError] = useState('');
   const [viewUser, setViewUser] = useState<NewsroomUser | null>(null);
   const [rejectModalArticle, setRejectModalArticle] = useState<NewsroomArticle | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -102,6 +121,9 @@ export function SuperAdminDashboard() {
   const [newCatHi, setNewCatHi] = useState('');
   const [newCatEn, setNewCatEn] = useState('');
   const [categoryError, setCategoryError] = useState('');
+  const [showcaseDraftPos, setShowcaseDraftPos] = useState<Record<string, string>>({});
+  const [showcaseBusyId, setShowcaseBusyId] = useState<string | null>(null);
+  const [showcaseError, setShowcaseError] = useState('');
 
   const showToast = (msg: string) => {
     setActionToast(msg);
@@ -130,7 +152,13 @@ export function SuperAdminDashboard() {
     ].includes(a.status),
   );
   const publishedArticles = articles.filter((a) => a.status === 'Published');
-  const myArticles = articles.filter((a) => a.authorId === currentUser?.id);
+  const videoEligibleArticles = publishedArticles.filter((a) => {
+    const v = a.videoUrl?.trim() ?? '';
+    return Boolean(v) && !v.startsWith('demo-upload://');
+  });
+  const photoEligibleArticles = publishedArticles.filter((a) => Boolean(a.featuredImage?.trim()));
+  const visibleVideoCount = videoEligibleArticles.filter((a) => a.showInVideoBulletins !== false).length;
+  const visiblePhotoCount = photoEligibleArticles.filter((a) => a.showInPhotoGallery !== false).length;
 
   const activeReviewArticle = reviewArticleId
     ? articles.find((a) => a.id === reviewArticleId) ?? null
@@ -151,8 +179,18 @@ export function SuperAdminDashboard() {
       badgeCount: approvalQueue.length,
     },
     { id: 'published', label: isHi ? 'प्रकाशित लेख' : 'Published Articles', icon: <FileCheck2 className="h-4 w-4" /> },
-    { id: 'my-articles', label: isHi ? 'मेरे लेख' : 'My Articles', icon: <FileText className="h-4 w-4" /> },
-    { id: 'create', label: isHi ? 'नया लेख लिखें' : 'Create New Article', icon: <FilePlus2 className="h-4 w-4" /> },
+    {
+      id: 'video-bulletins',
+      label: isHi ? 'वीडियो बुलेटिन' : 'Video Bulletins',
+      icon: <Video className="h-4 w-4" />,
+      badgeCount: visibleVideoCount,
+    },
+    {
+      id: 'photo-gallery',
+      label: isHi ? 'फोटो गैलरी' : 'Photo Gallery',
+      icon: <Images className="h-4 w-4" />,
+      badgeCount: visiblePhotoCount,
+    },
     {
       id: 'editors',
       label: isHi ? 'संपादक प्रबंधन' : 'Manage Editors',
@@ -403,6 +441,353 @@ export function SuperAdminDashboard() {
       .toLowerCase();
     return haystack.includes(q);
   });
+
+  const handleShowcaseChange = async (
+    articleId: string,
+    type: 'video' | 'photo',
+    updates: { visible?: boolean; position?: number },
+    successMessage: string,
+  ) => {
+    setShowcaseError('');
+    setShowcaseBusyId(articleId);
+    try {
+      await updateArticleShowcase(articleId, type, updates);
+      setShowcaseDraftPos((prev) => {
+        const next = { ...prev };
+        delete next[`${type}:${articleId}`];
+        return next;
+      });
+      showToast(successMessage);
+    } catch (error) {
+      setShowcaseError(
+        error instanceof Error
+          ? error.message
+          : isHi
+            ? 'क्रम/दृश्यता अपडेट करने में त्रुटि हुई।'
+            : 'Failed to update display order or visibility.',
+      );
+    } finally {
+      setShowcaseBusyId(null);
+    }
+  };
+
+  const renderShowcaseManager = (type: 'video' | 'photo') => {
+    const isVideo = type === 'video';
+    const eligible = isVideo ? videoEligibleArticles : photoEligibleArticles;
+    const isVisibleFn = (a: NewsroomArticle) =>
+      isVideo ? a.showInVideoBulletins !== false : a.showInPhotoGallery !== false;
+    const getOrderFn = (a: NewsroomArticle) =>
+      isVideo ? a.videoBulletinOrder : a.photoGalleryOrder;
+
+    const visibleItems = eligible
+      .filter(isVisibleFn)
+      .sort((a, b) => {
+        const diff =
+          (getOrderFn(a) ?? Number.MAX_SAFE_INTEGER) -
+          (getOrderFn(b) ?? Number.MAX_SAFE_INTEGER);
+        if (diff !== 0) return diff;
+        return new Date(b.publishedAt || b.createdAt).getTime() -
+          new Date(a.publishedAt || a.createdAt).getTime();
+      });
+    const hiddenItems = eligible.filter((a) => !isVisibleFn(a));
+
+    const commitPositionInput = (art: NewsroomArticle, currentPos: number) => {
+      const key = `${type}:${art.id}`;
+      const raw = showcaseDraftPos[key];
+      if (raw === undefined) return;
+      const parsed = Number.parseInt(raw, 10);
+      if (!Number.isInteger(parsed) || parsed < 1) {
+        setShowcaseDraftPos((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+        return;
+      }
+      const clamped = Math.max(1, Math.min(parsed, visibleItems.length));
+      if (clamped === currentPos) {
+        setShowcaseDraftPos((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+        return;
+      }
+      void handleShowcaseChange(
+        art.id,
+        type,
+        { position: clamped },
+        isHi
+          ? `"${art.headline}" अब #${clamped} स्थान पर सेट हो गया है।`
+          : `"${art.headline}" moved to position #${clamped}.`,
+      );
+    };
+
+    return (
+      <div className="space-y-5">
+        <div>
+          <h2 className="hindi-headline text-xl font-bold text-[#252525]">
+            {isVideo
+              ? isHi
+                ? 'वीडियो बुलेटिन प्रबंधन'
+                : 'Video Bulletins Management'
+              : isHi
+                ? 'फोटो गैलरी प्रबंधन'
+                : 'Photo Gallery Management'}
+          </h2>
+          <p className="text-xs text-[#595959]">
+            {isVideo
+              ? isHi
+                ? 'प्रकाशित समाचारों के वीडियो यहाँ अपने आप आते हैं। पब्लिक होमपेज पर दिखाएं/छुपाएं और नंबर या तीर बटन से क्रम बदलें।'
+                : 'Published articles with videos appear here automatically. Toggle visibility on the public homepage and set exact display order using numbers or arrows.'
+              : isHi
+                ? 'प्रकाशित समाचारों की तस्वीरें यहाँ अपने आप आती हैं। पब्लिक होमपेज पर दिखाएं/छुपाएं और नंबर या तीर बटन से क्रम बदलें।'
+                : 'Published articles with photos appear here automatically. Toggle visibility on the public homepage and set exact display order using numbers or arrows.'}
+          </p>
+        </div>
+
+        {showcaseError ? (
+          <div
+            role="alert"
+            className="rounded-md border border-[#C62828]/40 bg-[#FDF1F1] p-3 text-xs font-medium text-[#C62828]"
+          >
+            {showcaseError}
+          </div>
+        ) : null}
+
+        {eligible.length === 0 ? (
+          <div className="rounded-md border border-[#E5E2DA] bg-white p-8 text-center text-sm text-[#6B6B6B]">
+            {isVideo
+              ? isHi
+                ? 'अभी किसी प्रकाशित लेख में वीडियो संलग्न नहीं है।'
+                : 'No published articles with videos are available yet.'
+              : isHi
+                ? 'अभी किसी प्रकाशित लेख में फ़ोटो उपलब्ध नहीं है।'
+                : 'No published articles with photos are available yet.'}
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {/* Visible on Public Website */}
+            <div className="space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-[#252525]">
+                {isHi
+                  ? `पब्लिक वेबसाइट पर प्रदर्शित (${visibleItems.length})`
+                  : `Shown on Public Website (${visibleItems.length})`}
+              </h3>
+
+              {visibleItems.length === 0 ? (
+                <div className="rounded-md border border-[#E5E2DA] bg-white p-6 text-center text-xs text-[#6B6B6B]">
+                  {isHi
+                    ? 'अभी कोई आइटम पब्लिक वेबसाइट पर चालू नहीं है। नीचे से चालू करें।'
+                    : 'No items are currently shown on the public homepage. Turn one ON below.'}
+                </div>
+              ) : (
+                visibleItems.map((art, index) => {
+                  const pos = index + 1;
+                  const key = `${type}:${art.id}`;
+                  const inputValue = showcaseDraftPos[key] ?? String(pos);
+                  const isBusy = showcaseBusyId === art.id;
+                  return (
+                    <div
+                      key={art.id}
+                      className="flex flex-col gap-3 rounded-md border border-[#E5E2DA] bg-white p-4 shadow-[0_1px_2px_rgba(37,37,37,0.04)] sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#C62828] font-[Inter,sans-serif] text-sm font-bold text-white">
+                          #{pos}
+                        </span>
+                        <img
+                          src={art.featuredImage || '/images/news-up.jpg'}
+                          alt={art.headline}
+                          className="h-14 w-24 shrink-0 rounded border border-[#E5E2DA] object-cover"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="mb-1 flex flex-wrap items-center gap-2">
+                            <span className="rounded bg-[#FDF1F1] px-2 py-0.5 text-[10px] font-bold text-[#C62828]">
+                              {getCategoryLabel(art.categoryId)}
+                            </span>
+                            {!isVideo ? (
+                              <span className="text-[11px] text-[#595959]">
+                                {1 + (art.additionalImages?.length ?? 0)}{' '}
+                                {isHi ? 'तस्वीरें' : 'photos'}
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="truncate text-sm font-bold text-[#252525]">{art.headline}</p>
+                          <p className="text-xs text-[#595959]">
+                            {art.authorName} · {art.publishedAt ?? art.updatedAt}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {/* Arrow + Direct Number Order Controls */}
+                        <div className="flex items-center gap-1 rounded-md border border-[#D0CCC2] bg-[#FAFAF8] p-1">
+                          <button
+                            type="button"
+                            disabled={isBusy || pos === 1}
+                            onClick={() =>
+                              handleShowcaseChange(
+                                art.id,
+                                type,
+                                { position: pos - 1 },
+                                isHi
+                                  ? `क्रम बदलकर #${pos - 1} किया गया।`
+                                  : `Moved to position #${pos - 1}.`,
+                              )
+                            }
+                            aria-label={isHi ? 'ऊपर ले जाएं' : 'Move up'}
+                            title={isHi ? 'ऊपर ले जाएं' : 'Move up'}
+                            className="rounded p-1.5 text-[#252525] hover:bg-white hover:text-[#C62828] disabled:opacity-35 cursor-pointer"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </button>
+
+                          <input
+                            type="number"
+                            min={1}
+                            max={visibleItems.length}
+                            value={inputValue}
+                            disabled={isBusy}
+                            aria-label={isHi ? 'क्रम संख्या' : 'Display position'}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setShowcaseDraftPos((prev) => ({ ...prev, [key]: val }));
+                            }}
+                            onBlur={() => commitPositionInput(art, pos)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                commitPositionInput(art, pos);
+                              }
+                            }}
+                            className="w-14 rounded border border-[#D0CCC2] bg-white px-2 py-1 text-center font-[Inter,sans-serif] text-xs font-bold text-[#252525] focus:border-[#C62828] focus:outline-none"
+                          />
+
+                          <button
+                            type="button"
+                            disabled={isBusy || pos === visibleItems.length}
+                            onClick={() =>
+                              handleShowcaseChange(
+                                art.id,
+                                type,
+                                { position: pos + 1 },
+                                isHi
+                                  ? `क्रम बदलकर #${pos + 1} किया गया।`
+                                  : `Moved to position #${pos + 1}.`,
+                              )
+                            }
+                            aria-label={isHi ? 'नीचे ले जाएं' : 'Move down'}
+                            title={isHi ? 'नीचे ले जाएं' : 'Move down'}
+                            className="rounded p-1.5 text-[#252525] hover:bg-white hover:text-[#C62828] disabled:opacity-35 cursor-pointer"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setPreviewArticle(art)}
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          {isHi ? 'देखें' : 'Preview'}
+                        </Button>
+
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={isBusy}
+                          onClick={() =>
+                            handleShowcaseChange(
+                              art.id,
+                              type,
+                              { visible: false },
+                              isHi
+                                ? `"${art.headline}" को पब्लिक सेक्शन से छुपा दिया गया। बाकी क्रम स्वतः अपडेट हो गया।`
+                                : `"${art.headline}" hidden from public section. Remaining positions renumbered.`,
+                            )
+                          }
+                        >
+                          <EyeOff className="h-3.5 w-3.5 text-[#C62828]" />
+                          {isHi ? 'बंद करें (Hide)' : 'Hide'}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Hidden from Public Website */}
+            {hiddenItems.length > 0 ? (
+              <div className="space-y-3">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[#6B6B6B]">
+                  {isHi
+                    ? `वेबसाइट से छुपाए गए (${hiddenItems.length})`
+                    : `Hidden from Public Website (${hiddenItems.length})`}
+                </h3>
+                {hiddenItems.map((art) => {
+                  const isBusy = showcaseBusyId === art.id;
+                  return (
+                    <div
+                      key={art.id}
+                      className="flex flex-col gap-3 rounded-md border border-dashed border-[#D0CCC2] bg-[#FAFAF8] p-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-3 opacity-80">
+                        <span className="rounded bg-[#E5E2DA] px-2 py-1 text-[11px] font-bold text-[#4A4A4A]">
+                          {isHi ? 'बंद' : 'Hidden'}
+                        </span>
+                        <img
+                          src={art.featuredImage || '/images/news-up.jpg'}
+                          alt={art.headline}
+                          className="h-12 w-20 shrink-0 rounded border border-[#E5E2DA] object-cover"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-bold text-[#252525]">{art.headline}</p>
+                          <p className="text-xs text-[#595959]">
+                            {getCategoryLabel(art.categoryId)} · {art.authorName}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setPreviewArticle(art)}
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          {isHi ? 'देखें' : 'Preview'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          disabled={isBusy}
+                          onClick={() =>
+                            handleShowcaseChange(
+                              art.id,
+                              type,
+                              { visible: true },
+                              isHi
+                                ? `"${art.headline}" अब पब्लिक वेबसाइट पर दिखाई देगा।`
+                                : `"${art.headline}" is now shown on the public website.`,
+                            )
+                          }
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          {isHi ? 'वेबसाइट पर दिखाएं (Show)' : 'Show on Website'}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <WorkspaceLayout
@@ -969,91 +1354,6 @@ export function SuperAdminDashboard() {
         </div>
       ) : null}
 
-      {/* MY ARTICLES */}
-      {!activeReviewArticle && activeTab === 'my-articles' ? (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-              {isHi ? 'मेरे लेख' : 'My Articles'}
-            </h2>
-            <Button size="sm" onClick={() => setActiveTab('create')}>
-              <FilePlus2 className="h-4 w-4" />
-              {isHi ? 'नया लेख लिखें' : 'Create New Article'}
-            </Button>
-          </div>
-          {myArticles.length === 0 ? (
-            <div className="rounded-md border border-[#E5E2DA] bg-white p-8 text-center text-sm text-[#6B6B6B]">
-              {isHi ? 'आपने अभी तक कोई लेख नहीं लिखा है।' : 'You have not written any articles yet.'}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {myArticles.map((art) => (
-                <div
-                  key={art.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#E5E2DA] bg-white p-4"
-                >
-                  <div>
-                    <div className="mb-1 flex items-center gap-2">
-                      <span className="text-xs font-bold text-[#C62828]">
-                        {getCategoryLabel(art.categoryId)}
-                      </span>
-                      <WorkflowStatusBadge status={art.status} language={language} />
-                    </div>
-                    <h3 className="text-sm font-bold text-[#252525]">{art.headline}</h3>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => openDetailedReview(art)}>
-                      {isHi ? 'समीक्षा / संपादन' : 'Review / Edit'}
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setPreviewArticle(art)}>
-                      <Eye className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      ) : null}
-
-      {/* CREATE NEW ARTICLE */}
-      {!activeReviewArticle && activeTab === 'create' ? (
-        <div className="space-y-4">
-          <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-            {isHi ? 'नया समाचार लेख लिखें' : 'Create New Article'}
-          </h2>
-          <ArticleForm
-            secondaryActionLabel={isHi ? 'ड्राफ्ट सहेजें' : 'Save Draft'}
-            primaryActionLabel={isHi ? 'स्वीकृत कर प्रकाशित करें' : 'Approve & Publish'}
-            submitError={createSubmitError}
-            onSaveSecondary={async (payload) => {
-              setCreateSubmitError('');
-              const result = await saveArticle(payload, 'Draft');
-              if (!result.ok) {
-                setCreateSubmitError(result.message);
-                return;
-              }
-              showToast(isHi ? 'लेख ड्राफ्ट के रूप में सहेजा गया।' : 'Article saved as draft.');
-              setActiveTab('my-articles');
-            }}
-            onSavePrimary={async (payload) => {
-              setCreateSubmitError('');
-              const result = await saveArticle(payload, 'Published');
-              if (!result.ok) {
-                setCreateSubmitError(result.message);
-                return;
-              }
-              showToast(
-                isHi
-                  ? 'लेख स्वीकृत होकर पब्लिक वेबसाइट पर प्रकाशित हो गया!'
-                  : 'Article approved and published on Mathura Today!',
-              );
-              setActiveTab('published');
-            }}
-          />
-        </div>
-      ) : null}
-
       {/* ARTICLE APPROVAL REQUESTS */}
       {!activeReviewArticle && activeTab === 'approvals' ? (
         <div className="space-y-4">
@@ -1533,6 +1833,12 @@ export function SuperAdminDashboard() {
           </div>
         </div>
       ) : null}
+
+      {/* VIDEO BULLETINS */}
+      {!activeReviewArticle && activeTab === 'video-bulletins' ? renderShowcaseManager('video') : null}
+
+      {/* PHOTO GALLERY */}
+      {!activeReviewArticle && activeTab === 'photo-gallery' ? renderShowcaseManager('photo') : null}
 
       {/* NEWS CATEGORIES */}
       {!activeReviewArticle && activeTab === 'categories' ? (

@@ -49,6 +49,7 @@ export interface NewsroomContextValue {
   categories: NewsCategory[];
   notifications: NewsroomNotification[];
   currentUser: NewsroomUser | null;
+  isAuthLoading: boolean;
   isPublicLoading: boolean;
   loginWithCredentials: (email: string, password: string) => Promise<LoginResult>;
   logout: () => Promise<void>;
@@ -78,7 +79,13 @@ export interface NewsroomContextValue {
   addCategory: (labelHi: string, labelEn: string) => Promise<void>;
   deleteCategory: (categoryId: string) => Promise<void>;
   markNotificationsRead: (role: UserRole) => void;
-  resetDemoData: () => void;
+  resetDemoData: () => Promise<void>;
+  trackArticleView: (articleId: string) => Promise<void>;
+  updateArticleShowcase: (
+    articleId: string,
+    type: 'video' | 'photo',
+    updates: { visible?: boolean; position?: number },
+  ) => Promise<void>;
 }
 
 export const NewsroomContext = createContext<NewsroomContextValue | null>(null);

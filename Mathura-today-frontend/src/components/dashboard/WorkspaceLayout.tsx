@@ -3,7 +3,7 @@ import {
   ExternalLink,
   LogOut,
   Menu,
-  RotateCcw,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -50,7 +50,18 @@ export function WorkspaceLayout({
     useNewsroom();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
+
+  const handleRefreshData = async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      await resetDemoData();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     if (!notifOpen) return;
@@ -183,11 +194,20 @@ export function WorkspaceLayout({
           </Link>
           <button
             type="button"
-            onClick={resetDemoData}
-            className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[#E5E2DA] bg-[#FAFAF8] px-3 py-1.5 text-[11px] font-semibold text-[#595959] hover:border-[#C62828] hover:text-[#C62828] cursor-pointer"
+            onClick={handleRefreshData}
+            disabled={isRefreshing}
+            className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[#E5E2DA] bg-[#FAFAF8] px-3 py-1.5 text-[11px] font-semibold text-[#595959] hover:border-[#C62828] hover:text-[#C62828] disabled:opacity-60 cursor-pointer"
           >
-            <RotateCcw className="h-3 w-3" />
-            <span>{isHi ? 'डेटा रीफ्रेश करें' : 'Refresh Data'}</span>
+            <RefreshCw className={`h-3 w-3 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <span>
+              {isRefreshing
+                ? isHi
+                  ? 'रीफ्रेश हो रहा है...'
+                  : 'Refreshing...'
+                : isHi
+                  ? 'डेटा रीफ्रेश करें'
+                  : 'Refresh Data'}
+            </span>
           </button>
         </div>
       </aside>
@@ -195,25 +215,25 @@ export function WorkspaceLayout({
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Workspace Bar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[#E5E2DA] bg-white px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-[#E5E2DA] bg-white px-3 py-3 sm:gap-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open menu"
-              className="rounded border border-[#E5E2DA] p-1.5 text-[#252525] hover:border-[#C62828] lg:hidden cursor-pointer"
+              className="shrink-0 rounded border border-[#E5E2DA] p-1.5 text-[#252525] hover:border-[#C62828] lg:hidden cursor-pointer"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div>
-              <h1 className="hindi-headline text-base font-bold text-[#252525] sm:text-lg">
+            <div className="min-w-0">
+              <h1 className="hindi-headline truncate text-base font-bold text-[#252525] sm:text-lg">
                 {workspaceTitle}
               </h1>
-              <p className="hidden text-xs text-[#6B6B6B] sm:block">{workspaceSubtitle}</p>
+              <p className="hidden truncate text-xs text-[#6B6B6B] sm:block">{workspaceSubtitle}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             <LanguageSwitcher align="right" />
 
             {/* Notifications */}
@@ -238,7 +258,7 @@ export function WorkspaceLayout({
               </button>
 
               {notifOpen ? (
-                <div className="absolute right-0 z-50 mt-2 w-80 rounded-md border border-[#E5E2DA] bg-white p-3 shadow-lg">
+                <div className="absolute right-0 z-50 mt-2 w-72 max-w-[calc(100vw-1.5rem)] rounded-md border border-[#E5E2DA] bg-white p-3 shadow-lg sm:w-80">
                   <div className="mb-2 flex items-center justify-between border-b border-[#E5E2DA] pb-2">
                     <span className="text-xs font-bold text-[#252525]">
                       {isHi ? 'सूचनाएं' : 'Notifications'}
@@ -297,6 +317,17 @@ export function WorkspaceLayout({
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden md:inline">{isHi ? 'लॉगआउट' : 'Logout'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleRefreshData}
+              disabled={isRefreshing}
+              aria-label={isHi ? 'डैशबोर्ड डेटा रीफ्रेश करें' : 'Refresh dashboard data'}
+              title={isHi ? 'डेटा रीफ्रेश करें' : 'Refresh Data'}
+              className="inline-flex items-center justify-center rounded-md border border-[#D0CCC2] bg-white p-2 text-[#252525] transition-colors hover:border-[#C62828] hover:text-[#C62828] disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin text-[#C62828]' : ''}`} />
             </button>
           </div>
         </header>
