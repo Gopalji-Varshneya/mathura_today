@@ -16,6 +16,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ArticleForm } from '../../components/dashboard/ArticleForm';
 import { ArticlePreviewModal } from '../../components/dashboard/ArticlePreviewModal';
 import { StatsGrid, type StatItem } from '../../components/dashboard/StatsGrid';
+import { WorkspaceSkeleton } from '../../components/dashboard/WorkspaceSkeleton';
 import {
   AccountStatusBadge,
   WorkflowStatusBadge,
@@ -56,7 +57,7 @@ const VALID_REPORTER_TABS: ReporterTab[] = [
 export function ReporterDashboard() {
   const { language } = useLanguage();
   const isHi = language === 'hi';
-  const { currentUser, articles, saveArticle, fetchArticleById } = useNewsroom();
+  const { currentUser, articles, isWorkspaceLoading, saveArticle, fetchArticleById } = useNewsroom();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab') as ReporterTab | null;
@@ -185,8 +186,12 @@ export function ReporterDashboard() {
         </div>
       ) : null}
 
+      {isWorkspaceLoading && articles.length === 0 ? (
+        <WorkspaceSkeleton />
+      ) : null}
+
       {/* OVERVIEW */}
-      {activeTab === 'overview' ? (
+      {!(isWorkspaceLoading && articles.length === 0) && activeTab === 'overview' ? (
         <div className="space-y-6">
           <StatsGrid items={stats} />
 
@@ -257,7 +262,7 @@ export function ReporterDashboard() {
       ) : null}
 
       {/* SUBMIT NEW REPORT / EDIT & RESUBMIT */}
-      {activeTab === 'submit' ? (
+      {!(isWorkspaceLoading && articles.length === 0) && activeTab === 'submit' ? (
         <div className="space-y-4">
           <div>
             <h2 className="hindi-headline text-xl font-bold text-[#252525]">
@@ -322,7 +327,7 @@ export function ReporterDashboard() {
       ) : null}
 
       {/* MY SUBMITTED REPORTS */}
-      {activeTab === 'submissions' ? (
+      {!(isWorkspaceLoading && articles.length === 0) && activeTab === 'submissions' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
             {isHi ? 'मेरी भेजी गई रिपोर्ट्स' : 'My Submitted Reports'}
@@ -389,7 +394,7 @@ export function ReporterDashboard() {
       ) : null}
 
       {/* DRAFTS */}
-      {activeTab === 'drafts' ? (
+      {!(isWorkspaceLoading && articles.length === 0) && activeTab === 'drafts' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
             {isHi ? 'ड्राफ्ट रिपोर्ट्स' : 'Drafts'}
@@ -428,7 +433,7 @@ export function ReporterDashboard() {
       ) : null}
 
       {/* CHANGES REQUESTED */}
-      {activeTab === 'changes-requested' ? (
+      {!(isWorkspaceLoading && articles.length === 0) && activeTab === 'changes-requested' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
             {isHi ? 'सुधार अपेक्षित रिपोर्ट्स' : 'Changes Requested Reports'}
@@ -471,7 +476,7 @@ export function ReporterDashboard() {
       ) : null}
 
       {/* PUBLISHED REPORTS */}
-      {activeTab === 'published' ? (
+      {!(isWorkspaceLoading && articles.length === 0) && activeTab === 'published' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
             {isHi ? 'प्रकाशित रिपोर्ट्स' : 'Published Reports'}
@@ -505,7 +510,7 @@ export function ReporterDashboard() {
       ) : null}
 
       {/* MY PROFILE */}
-      {activeTab === 'profile' && currentUser ? (
+      {!(isWorkspaceLoading && articles.length === 0) && activeTab === 'profile' && currentUser ? (
         <div className="max-w-xl rounded-md border border-[#E5E2DA] bg-white p-5 sm:p-6">
           <div className="flex items-center gap-4 border-b border-[#E5E2DA] pb-4">
             {currentUser.profileImage ? (

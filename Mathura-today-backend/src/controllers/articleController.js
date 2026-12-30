@@ -4,6 +4,8 @@ const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../config/database');
 const articleModel = require('../models/articleModel');
 const notificationModel = require('../models/notificationModel');
+const { getMediaBaseUrl } = require('../utils/mediaUrl');
+const { verifyMediaAccess } = require('../utils/mediaToken');
 
 function makeSlug(headline) {
   const slug = headline
@@ -21,14 +23,6 @@ function articleVisibility(article, user) {
   if (user.role === 'reporter') return article.author_id === user.id;
   if (user.role === 'editor') return article.status !== 'Draft' || article.author_id === user.id;
   return false;
-}
-
-function getMediaBaseUrl(req) {
-  if (process.env.PUBLIC_API_URL) {
-    return process.env.PUBLIC_API_URL.replace(/\/+$/, '');
-  }
-  const host = req.get('host');
-  return host ? `${req.protocol}://${host}` : '';
 }
 
 function parseDataUri(dataUri) {
@@ -52,7 +46,7 @@ const list = asyncHandler(async (req, res) => {
     sort: req.query.sort,
     period: req.query.period,
     mediaBaseUrl: getMediaBaseUrl(req),
-    limit: Number.isInteger(requestedLimit) ? Math.max(1, Math.min(requestedLimit, 100)) : 50,
+    limit: Number.isInteger(requestedLimit) ? Math.max(1, Math.min(requestedLimit, 200)) : 100,
     offset: Number.isInteger(requestedOffset) ? Math.max(0, requestedOffset) : 0,
   });
   res.json({ articles });
@@ -60,12 +54,15 @@ const list = asyncHandler(async (req, res) => {
 
 const getFeaturedImage = asyncHandler(async (req, res) => {
   const row = await articleModel.findById(req.params.id);
-  if (!row || row.status !== 'Published' || !row.featured_image) {
+  const hasSignedAccess =
+    row?.status === 'Published' ||
+    verifyMediaAccess('article_image', req.params.id, req.query.exp, req.query.sig);
+  if (!row || !hasSignedAccess || !row.featured_image) {
     throw new AppError(404, 'Image not found.', 'IMAGE_NOT_FOUND');
   }
   const parsed = parseDataUri(row.featured_image);
   res.set('Cross-Origin-Resource-Policy', 'cross-origin');
-  res.set('Cache-Control', 'public, max-age=604800');
+  res.set('Cache-Control', row.status === 'Published' ? 'public, max-age=604800' : 'private, max-age=3600');
   if (!parsed) {
     return res.redirect(302, row.featured_image);
   }
@@ -76,12 +73,15 @@ const getFeaturedImage = asyncHandler(async (req, res) => {
 
 const getVideo = asyncHandler(async (req, res) => {
   const row = await articleModel.findById(req.params.id);
-  if (!row || row.status !== 'Published' || !row.video_url) {
+  const hasSignedAccess =
+    row?.status === 'Published' ||
+    verifyMediaAccess('article_video', req.params.id, req.query.exp, req.query.sig);
+  if (!row || !hasSignedAccess || !row.video_url) {
     throw new AppError(404, 'Video not found.', 'VIDEO_NOT_FOUND');
   }
   const parsed = parseDataUri(row.video_url);
   res.set('Cross-Origin-Resource-Policy', 'cross-origin');
-  res.set('Cache-Control', 'public, max-age=604800');
+  res.set('Cache-Control', row.status === 'Published' ? 'public, max-age=604800' : 'private, max-age=3600');
   if (!parsed) {
     return res.redirect(302, row.video_url);
   }
@@ -121,7 +121,7 @@ const getById = asyncHandler(async (req, res) => {
   if (!row || !articleVisibility(row, req.user)) {
     throw new AppError(404, 'Article not found.', 'ARTICLE_NOT_FOUND');
   }
-  res.json({ article: articleModel.toArticle(row) });
+  res.json({ article: articleModel.toArticle(row, { mediaBaseUrl: getMediaBaseUrl(req) }) });
 });
 
 const create = asyncHandler(async (req, res) => {
@@ -136,8 +136,9 @@ const create = asyncHandler(async (req, res) => {
     throw new AppError(400, 'The requested initial article status is not allowed.', 'INVALID_INITIAL_STATUS');
   }
 
+  const mediaBaseUrl = getMediaBaseUrl(req);
   const article = await withTransaction(async (client) => {
-    const created = await articleModel.insert(data, req.user, status, makeSlug(data.headline), client);
+    const created = await articleModel.insert(data, req.user, status, makeSlug(data.headline), client, { mediaBaseUrl });
     if (status === 'Submitted to Editor') {
       await notificationModel.create(client, {
         targetRole: 'editor',
@@ -198,12 +199,12 @@ const update = asyncHandler(async (req, res) => {
     const changes = { ...req.validatedBody, status };
     delete changes.status;
     changes.status = status;
-    if (typeof changes.featuredImage === 'string' && changes.featuredImage.endsWith(`/articles/${existing.id}/image`)) {
+    if (typeof changes.featuredImage === 'string' && changes.featuredImage.includes(`/articles/${existing.id}/image`)) {
       delete changes.featuredImage;
     }
     if (
       typeof changes.videoUrl === 'string' &&
-      (changes.videoUrl === '__HAS_UPLOADED_VIDEO__' || changes.videoUrl.endsWith(`/articles/${existing.id}/video`))
+      (changes.videoUrl === '__HAS_UPLOADED_VIDEO__' || changes.videoUrl.includes(`/articles/${existing.id}/video`))
     ) {
       delete changes.videoUrl;
     }
@@ -236,7 +237,7 @@ const update = asyncHandler(async (req, res) => {
       changes.setPublishedAt = true;
       changes.rejectionReason = null;
     }
-    const updated = await articleModel.update(existing.id, changes, client);
+    const updated = await articleModel.update(existing.id, changes, client, { mediaBaseUrl: getMediaBaseUrl(req) });
     if (status !== existing.status) {
       if (status === 'Submitted to Editor') {
         await notificationModel.create(client, {
@@ -355,7 +356,7 @@ const action = asyncHandler(async (req, res) => {
       throw new AppError(403, 'This action is not permitted for your role or the current article status.', 'ARTICLE_ACTION_FORBIDDEN');
     }
 
-    const updated = await articleModel.update(existing.id, changes, client);
+    const updated = await articleModel.update(existing.id, changes, client, { mediaBaseUrl: getMediaBaseUrl(req) });
     if (action === 'unpublish' || action === 'publish') {
       await articleModel.rebalanceShowcase('video', client);
       await articleModel.rebalanceShowcase('photo', client);

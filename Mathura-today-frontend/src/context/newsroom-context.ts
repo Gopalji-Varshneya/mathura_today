@@ -51,6 +51,7 @@ export interface NewsroomContextValue {
   currentUser: NewsroomUser | null;
   isAuthLoading: boolean;
   isPublicLoading: boolean;
+  isWorkspaceLoading: boolean;
   loginWithCredentials: (email: string, password: string) => Promise<LoginResult>;
   logout: () => Promise<void>;
   registerUser: (

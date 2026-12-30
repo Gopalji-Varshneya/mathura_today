@@ -19,6 +19,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ArticleForm } from '../../components/dashboard/ArticleForm';
 import { ArticlePreviewModal } from '../../components/dashboard/ArticlePreviewModal';
 import { StatsGrid, type StatItem } from '../../components/dashboard/StatsGrid';
+import { WorkspaceSkeleton } from '../../components/dashboard/WorkspaceSkeleton';
 import { WorkflowStatusBadge } from '../../components/dashboard/StatusBadge';
 import {
   WorkspaceLayout,
@@ -58,6 +59,7 @@ export function EditorDashboard() {
     currentUser,
     articles,
     categories,
+    isWorkspaceLoading,
     saveArticle,
     editorUpdateArticle,
     editorRequestCorrections,
@@ -267,8 +269,12 @@ export function EditorDashboard() {
         </div>
       ) : null}
 
+      {isWorkspaceLoading && articles.length === 0 ? (
+        <WorkspaceSkeleton />
+      ) : null}
+
       {/* DETAILED EDITORIAL REVIEW VIEW */}
-      {activeReviewArticle ? (
+      {!(isWorkspaceLoading && articles.length === 0) && activeReviewArticle ? (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button
@@ -472,7 +478,7 @@ export function EditorDashboard() {
       ) : null}
 
       {/* OVERVIEW */}
-      {!activeReviewArticle && activeTab === 'overview' ? (
+      {!(isWorkspaceLoading && articles.length === 0) && !activeReviewArticle && activeTab === 'overview' ? (
         <div className="space-y-6">
           <StatsGrid items={stats} />
 
@@ -524,7 +530,7 @@ export function EditorDashboard() {
       ) : null}
 
       {/* REPORTER SUBMISSIONS */}
-      {!activeReviewArticle && activeTab === 'submissions' ? (
+      {!(isWorkspaceLoading && articles.length === 0) && !activeReviewArticle && activeTab === 'submissions' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
             {isHi ? 'रिपोर्टर समाचार प्रस्तुतियां' : 'Reporter Submissions'}
@@ -574,7 +580,7 @@ export function EditorDashboard() {
       ) : null}
 
       {/* MY ARTICLES */}
-      {!activeReviewArticle && activeTab === 'my-articles' ? (
+      {!(isWorkspaceLoading && articles.length === 0) && !activeReviewArticle && activeTab === 'my-articles' ? (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="hindi-headline text-xl font-bold text-[#252525]">
@@ -621,7 +627,7 @@ export function EditorDashboard() {
       ) : null}
 
       {/* CREATE NEW ARTICLE */}
-      {!activeReviewArticle && activeTab === 'create' ? (
+      {!(isWorkspaceLoading && articles.length === 0) && !activeReviewArticle && activeTab === 'create' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
             {isHi ? 'नया संपादकीय लेख लिखें' : 'Create New Editorial Article'}
@@ -659,7 +665,7 @@ export function EditorDashboard() {
       ) : null}
 
       {/* CHANGES REQUESTED */}
-      {!activeReviewArticle && activeTab === 'changes-requested' ? (
+      {!(isWorkspaceLoading && articles.length === 0) && !activeReviewArticle && activeTab === 'changes-requested' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
             {isHi ? 'सुधार हेतु वापस किए गए लेख' : 'Changes Requested'}
@@ -700,7 +706,7 @@ export function EditorDashboard() {
       ) : null}
 
       {/* FORWARDED ARTICLES & FINAL DECISION */}
-      {!activeReviewArticle && activeTab === 'forwarded' ? (
+      {!(isWorkspaceLoading && articles.length === 0) && !activeReviewArticle && activeTab === 'forwarded' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
             {isHi ? 'सुपर एडमिन को भेजे गए लेख और अंतिम निर्णय' : 'Forwarded Articles & Final Decisions'}

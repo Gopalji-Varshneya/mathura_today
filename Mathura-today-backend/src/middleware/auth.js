@@ -31,7 +31,7 @@ const authenticate = asyncHandler(async (req, _res, next) => {
     throw new AppError(401, 'The access token is invalid or expired.', 'INVALID_TOKEN');
   }
 
-  const user = await userModel.findById(claims.sub);
+  const user = await userModel.findById(claims.sub, undefined, { rawMarker: true });
   if (!user || user.status !== 'approved') {
     throw new AppError(401, 'This account is not active.', 'ACCOUNT_INACTIVE');
   }

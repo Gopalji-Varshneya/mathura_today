@@ -64,7 +64,8 @@ export function App() {
     if (matchedLoadedArticle) {
       const needsAdditional =
         (matchedLoadedArticle.additionalImagesCount ?? 0) >
-        matchedLoadedArticle.additionalImages.length;
+          matchedLoadedArticle.additionalImages.length ||
+        matchedLoadedArticle.videoUrl === '__HAS_UPLOADED_VIDEO__';
       if (needsAdditional) {
         void fetchArticleById(matchedLoadedArticle.id);
       }
@@ -137,7 +138,7 @@ export function App() {
 
   const handleSelectCategory = (category: NewsCategoryId | 'all') => {
     navigate(buildHomeUrl({ category, edition: selectedEdition }));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const handleEditionChange = (edition: EditionId) => {

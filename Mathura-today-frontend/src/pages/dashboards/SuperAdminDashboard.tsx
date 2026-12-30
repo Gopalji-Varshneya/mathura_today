@@ -30,6 +30,7 @@ import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArticlePreviewModal } from '../../components/dashboard/ArticlePreviewModal';
 import { StatsGrid, type StatItem } from '../../components/dashboard/StatsGrid';
+import { WorkspaceSkeleton } from '../../components/dashboard/WorkspaceSkeleton';
 import {
   AccountStatusBadge,
   WorkflowStatusBadge,
@@ -81,6 +82,7 @@ export function SuperAdminDashboard() {
     users,
     articles,
     categories,
+    isWorkspaceLoading,
     approveRegistration,
     rejectRegistration,
     setUserAccountStatus,
@@ -118,7 +120,9 @@ export function SuperAdminDashboard() {
   const [rejectModalArticle, setRejectModalArticle] = useState<NewsroomArticle | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectError, setRejectError] = useState('');
+  const showWorkspaceSkeleton = isWorkspaceLoading && users.length === 0;
   const [actionToast, setActionToast] = useState<string>('');
+  const [actionError, setActionError] = useState<string>('');
   const [newCatHi, setNewCatHi] = useState('');
   const [newCatEn, setNewCatEn] = useState('');
   const [categoryError, setCategoryError] = useState('');
@@ -127,8 +131,25 @@ export function SuperAdminDashboard() {
   const [showcaseError, setShowcaseError] = useState('');
 
   const showToast = (msg: string) => {
+    setActionError('');
     setActionToast(msg);
     window.setTimeout(() => setActionToast(''), 3500);
+  };
+
+  const runActionWithToast = async (fn: () => Promise<void>, successMessage: string) => {
+    setActionError('');
+    try {
+      await fn();
+      showToast(successMessage);
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : isHi
+            ? 'कार्रवाई करने में त्रुटि हुई।'
+            : 'Action failed. Please try again.',
+      );
+    }
   };
 
   const pendingRegistrations = users.filter(
@@ -830,8 +851,28 @@ export function SuperAdminDashboard() {
         </div>
       ) : null}
 
+      {actionError ? (
+        <div
+          role="alert"
+          className="mb-4 flex items-center justify-between rounded-md border border-[#C62828]/40 bg-[#FDF1F1] px-4 py-2.5 text-xs font-semibold text-[#C62828]"
+        >
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError('')}
+            className="text-[#C62828] hover:underline cursor-pointer"
+          >
+            {isHi ? 'बंद करें' : 'Close'}
+          </button>
+        </div>
+      ) : null}
+
+      {isWorkspaceLoading && users.length === 0 ? (
+        <WorkspaceSkeleton />
+      ) : null}
+
       {/* DETAILED EDITORIAL REVIEW & EDIT VIEW */}
-      {activeReviewArticle ? (
+      {!isWorkspaceLoading && activeReviewArticle ? (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button
@@ -1087,7 +1128,7 @@ export function SuperAdminDashboard() {
       ) : null}
 
       {/* OVERVIEW */}
-      {!activeReviewArticle && activeTab === 'overview' ? (
+      {!showWorkspaceSkeleton && !activeReviewArticle && activeTab === 'overview' ? (
         <div className="space-y-6">
           <StatsGrid items={stats} />
 
@@ -1147,14 +1188,14 @@ export function SuperAdminDashboard() {
                         <Button
                           size="sm"
                           variant="primary"
-                          onClick={() => {
-                            superAdminApproveAndPublish(art.id);
-                            showToast(
+                          onClick={() =>
+                            void runActionWithToast(
+                              () => superAdminApproveAndPublish(art.id),
                               isHi
                                 ? `"${art.headline}" अब पब्लिक वेबसाइट पर प्रकाशित हो गया है।`
                                 : `"${art.headline}" is now published on the public website.`,
-                            );
-                          }}
+                            )
+                          }
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           {isHi ? 'स्वीकृत कर प्रकाशित करें' : 'Approve & Publish'}
@@ -1214,28 +1255,28 @@ export function SuperAdminDashboard() {
                         <Button
                           size="sm"
                           variant="primary"
-                          onClick={() => {
-                            approveRegistration(u.id);
-                            showToast(
+                          onClick={() =>
+                            void runActionWithToast(
+                              () => approveRegistration(u.id),
                               isHi
                                 ? `${u.fullName} का खाता स्वीकृत किया गया।`
                                 : `${u.fullName}'s account has been approved.`,
-                            );
-                          }}
+                            )
+                          }
                         >
                           {isHi ? 'स्वीकृत करें' : 'Approve'}
                         </Button>
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => {
-                            rejectRegistration(u.id);
-                            showToast(
+                          onClick={() =>
+                            void runActionWithToast(
+                              () => rejectRegistration(u.id),
                               isHi
                                 ? `${u.fullName} का आवेदन अस्वीकृत किया गया।`
                                 : `${u.fullName}'s application was rejected.`,
-                            );
-                          }}
+                            )
+                          }
                         >
                           {isHi ? 'अस्वीकार करें' : 'Reject'}
                         </Button>
@@ -1250,7 +1291,7 @@ export function SuperAdminDashboard() {
       ) : null}
 
       {/* REPORTER SUBMISSIONS */}
-      {!activeReviewArticle && activeTab === 'submissions' ? (
+      {!showWorkspaceSkeleton && !activeReviewArticle && activeTab === 'submissions' ? (
         <div className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -1334,14 +1375,14 @@ export function SuperAdminDashboard() {
                             <Button
                               size="sm"
                               variant="primary"
-                              onClick={() => {
-                                superAdminApproveAndPublish(art.id);
-                                showToast(
+                              onClick={() =>
+                                void runActionWithToast(
+                                  () => superAdminApproveAndPublish(art.id),
                                   isHi
                                     ? `"${art.headline}" स्वीकृत होकर प्रकाशित हो गया!`
                                     : `"${art.headline}" approved and published!`,
-                                );
-                              }}
+                                )
+                              }
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" />
                               {isHi ? 'स्वीकृत कर प्रकाशित करें' : 'Approve & Publish'}
@@ -1359,7 +1400,7 @@ export function SuperAdminDashboard() {
       ) : null}
 
       {/* ARTICLE APPROVAL REQUESTS */}
-      {!activeReviewArticle && activeTab === 'approvals' ? (
+      {!showWorkspaceSkeleton && !activeReviewArticle && activeTab === 'approvals' ? (
         <div className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -1476,14 +1517,14 @@ export function SuperAdminDashboard() {
                       <Button
                         size="sm"
                         variant="primary"
-                        onClick={() => {
-                          superAdminApproveAndPublish(art.id);
-                          showToast(
+                        onClick={() =>
+                          void runActionWithToast(
+                            () => superAdminApproveAndPublish(art.id),
                             isHi
                               ? `"${art.headline}" स्वीकृत होकर Mathura Today मुख्य वेबसाइट पर प्रकाशित हो गया!`
                               : `"${art.headline}" has been approved and published on Mathura Today!`,
-                          );
-                        }}
+                          )
+                        }
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         {isHi ? 'अंतिम स्वीकृति व प्रकाशन' : 'Final Approve & Publish'}
@@ -1510,7 +1551,7 @@ export function SuperAdminDashboard() {
       ) : null}
 
       {/* PUBLISHED ARTICLES */}
-      {!activeReviewArticle && activeTab === 'published' ? (
+      {!showWorkspaceSkeleton && !activeReviewArticle && activeTab === 'published' ? (
         <div className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <h2 className="hindi-headline text-xl font-bold text-[#252525]">
@@ -1584,14 +1625,14 @@ export function SuperAdminDashboard() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => {
-                              superAdminUnpublishArticle(art.id);
-                              showToast(
+                            onClick={() =>
+                              void runActionWithToast(
+                                () => superAdminUnpublishArticle(art.id),
                                 isHi
                                   ? `"${art.headline}" को पब्लिक वेबसाइट से हटाया गया।`
                                   : `"${art.headline}" has been unpublished.`,
-                              );
-                            }}
+                              )
+                            }
                           >
                             {isHi ? 'अप्रकाशित करें' : 'Unpublish'}
                           </Button>
@@ -1607,7 +1648,7 @@ export function SuperAdminDashboard() {
       ) : null}
 
       {/* MANAGE EDITORS / REPORTERS */}
-      {!activeReviewArticle && (activeTab === 'editors' || activeTab === 'reporters') ? (
+      {!showWorkspaceSkeleton && !activeReviewArticle && (activeTab === 'editors' || activeTab === 'reporters') ? (
         <div className="space-y-4">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
@@ -1770,28 +1811,28 @@ export function SuperAdminDashboard() {
                               <Button
                                 size="sm"
                                 variant="primary"
-                                onClick={() => {
-                                  approveRegistration(u.id);
-                                  showToast(
+                                onClick={() =>
+                                  void runActionWithToast(
+                                    () => approveRegistration(u.id),
                                     isHi
                                       ? `${u.fullName} को स्वीकृत किया गया।`
                                       : `${u.fullName} has been approved.`,
-                                  );
-                                }}
+                                  )
+                                }
                               >
                                 {isHi ? 'स्वीकृत करें' : 'Approve'}
                               </Button>
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                onClick={() => {
-                                  rejectRegistration(u.id);
-                                  showToast(
+                                onClick={() =>
+                                  void runActionWithToast(
+                                    () => rejectRegistration(u.id),
                                     isHi
                                       ? `${u.fullName} का आवेदन अस्वीकृत किया गया।`
                                       : `${u.fullName}'s application was rejected.`,
-                                  );
-                                }}
+                                  )
+                                }
                               >
                                 {isHi ? 'अस्वीकार करें' : 'Reject'}
                               </Button>
@@ -1800,14 +1841,14 @@ export function SuperAdminDashboard() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              onClick={() => {
-                                setUserAccountStatus(u.id, 'rejected');
-                                showToast(
+                              onClick={() =>
+                                void runActionWithToast(
+                                  () => setUserAccountStatus(u.id, 'rejected'),
                                   isHi
                                     ? `${u.fullName} को निष्क्रिय किया गया।`
                                     : `${u.fullName} has been suspended.`,
-                                );
-                              }}
+                                )
+                              }
                             >
                               {isHi ? 'निष्क्रिय करें' : 'Suspend'}
                             </Button>
@@ -1815,14 +1856,14 @@ export function SuperAdminDashboard() {
                             <Button
                               size="sm"
                               variant="primary"
-                              onClick={() => {
-                                setUserAccountStatus(u.id, 'approved');
-                                showToast(
+                              onClick={() =>
+                                void runActionWithToast(
+                                  () => setUserAccountStatus(u.id, 'approved'),
                                   isHi
                                     ? `${u.fullName} को सक्रिय किया गया।`
                                     : `${u.fullName} has been activated.`,
-                                );
-                              }}
+                                )
+                              }
                             >
                               {isHi ? 'सक्रिय करें' : 'Activate'}
                             </Button>
@@ -1839,13 +1880,13 @@ export function SuperAdminDashboard() {
       ) : null}
 
       {/* VIDEO BULLETINS */}
-      {!activeReviewArticle && activeTab === 'video-bulletins' ? renderShowcaseManager('video') : null}
+      {!showWorkspaceSkeleton && !activeReviewArticle && activeTab === 'video-bulletins' ? renderShowcaseManager('video') : null}
 
       {/* PHOTO GALLERY */}
-      {!activeReviewArticle && activeTab === 'photo-gallery' ? renderShowcaseManager('photo') : null}
+      {!showWorkspaceSkeleton && !activeReviewArticle && activeTab === 'photo-gallery' ? renderShowcaseManager('photo') : null}
 
       {/* NEWS CATEGORIES */}
-      {!activeReviewArticle && activeTab === 'categories' ? (
+      {!showWorkspaceSkeleton && !activeReviewArticle && activeTab === 'categories' ? (
         <div className="space-y-5">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
             {isHi ? 'समाचार श्रेणियां' : 'News Categories'}

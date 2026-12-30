@@ -96,16 +96,21 @@ export function HeroSection({
         <div className="space-y-5 lg:col-span-8">
           {featuredArticle ? (
             <NewsCard article={featuredArticle} variant="featured" onSelect={onSelectArticle} />
+          ) : isLoading ? (
+            <div className="animate-pulse overflow-hidden rounded-md border border-[#E5E2DA] bg-white">
+              <div className="aspect-[16/9] w-full bg-[#ECE9E1]" />
+              <div className="space-y-3 p-4 sm:p-5">
+                <div className="h-6 w-4/5 rounded bg-[#E5E2DA]" />
+                <div className="h-4 w-full rounded bg-[#F3F1EC]" />
+                <div className="h-4 w-2/3 rounded bg-[#F3F1EC]" />
+              </div>
+            </div>
           ) : (
             <div className="rounded-md border border-[#E5E2DA] bg-white p-8 text-center shadow-[0_1px_3px_rgba(37,37,37,0.06)]">
               <p className="text-sm font-medium text-[#6B6B6B]">
-                {isLoading
-                  ? isHi
-                    ? 'खबरें लोड हो रही हैं...'
-                    : 'Loading news stories...'
-                  : isHi
-                    ? 'फ़िलहाल कोई प्रकाशित खबर उपलब्ध नहीं है।'
-                    : 'No published news stories available yet.'}
+                {isHi
+                  ? 'फ़िलहाल कोई प्रकाशित खबर उपलब्ध नहीं है।'
+                  : 'No published news stories available yet.'}
               </p>
             </div>
           )}
@@ -118,15 +123,29 @@ export function HeroSection({
               onAction={onViewAllLatest}
             />
             {latestArticles.length === 0 ? (
-              <div className="rounded-md border border-[#E5E2DA] bg-white p-5 text-center text-xs text-[#6B6B6B]">
-                {isLoading
-                  ? isHi
-                    ? 'ताज़ा खबरें लोड हो रही हैं...'
-                    : 'Loading latest news...'
-                  : isHi
+              isLoading ? (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 animate-pulse">
+                  {Array.from({ length: 4 }).map((_, idx) => (
+                    <div
+                      key={idx}
+                      className="flex gap-3 rounded-md border border-[#E5E2DA] bg-white p-3"
+                    >
+                      <div className="h-20 w-24 shrink-0 rounded bg-[#ECE9E1] sm:h-24 sm:w-32" />
+                      <div className="flex-1 space-y-2 py-1">
+                        <div className="h-3 w-20 rounded bg-[#ECE9E1]" />
+                        <div className="h-4 w-full rounded bg-[#E5E2DA]" />
+                        <div className="h-4 w-3/4 rounded bg-[#F3F1EC]" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-md border border-[#E5E2DA] bg-white p-5 text-center text-xs text-[#6B6B6B]">
+                  {isHi
                     ? 'अभी कोई ताज़ा प्रकाशित खबर उपलब्ध नहीं है।'
                     : 'No recently published news available yet.'}
-              </div>
+                </div>
+              )
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {latestArticles.slice(0, 4).map((article) => (

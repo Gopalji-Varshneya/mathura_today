@@ -5,6 +5,7 @@ const { withTransaction } = require('../config/database');
 const userModel = require('../models/userModel');
 const notificationModel = require('../models/notificationModel');
 const { createToken } = require('../middleware/auth');
+const { getMediaBaseUrl } = require('../utils/mediaUrl');
 const crypto = require('node:crypto');
 const { query } = require('../config/database');
 const emailService = require('../services/emailService');
@@ -67,7 +68,7 @@ const login = asyncHandler(async (req, res) => {
     throw new AppError(401, 'Email or password is incorrect.', 'INVALID_CREDENTIALS');
   }
 
-  const user = userModel.toUser(row);
+  const user = userModel.toUser(row, { mediaBaseUrl: getMediaBaseUrl(req) });
   if (user.status === 'pending') {
     const error = new AppError(403, 'Your registration is awaiting administrator approval.', 'PENDING_APPROVAL');
     error.details = { user };
@@ -83,7 +84,7 @@ const login = asyncHandler(async (req, res) => {
 });
 
 const me = asyncHandler(async (req, res) => {
-  res.json({ user: req.user });
+  res.json({ user: userModel.resolveUserMedia(req.user, getMediaBaseUrl(req)) });
 });
 
 module.exports = { register, sendRegistrationOtp, login, me };

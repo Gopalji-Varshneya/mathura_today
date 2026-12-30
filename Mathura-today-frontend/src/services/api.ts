@@ -1,4 +1,9 @@
-import type { NewsCategory, NewsroomArticle, NewsroomUser } from '../types/news';
+import type {
+  NewsCategory,
+  NewsroomArticle,
+  NewsroomNotification,
+  NewsroomUser,
+} from '../types/news';
 
 // Vite exposes only variables that start with VITE_
 function normalizeApiBaseUrl(rawUrl?: string): string {
@@ -11,9 +16,36 @@ const API_BASE_URL = normalizeApiBaseUrl(
   import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL,
 );
 
+// Start DNS + TLS handshake to the API origin as early as possible
+if (typeof document !== 'undefined') {
+  try {
+    const apiOrigin = new URL(API_BASE_URL).origin;
+    if (apiOrigin && apiOrigin !== window.location.origin) {
+      const existing = document.head.querySelector(`link[rel="preconnect"][href="${apiOrigin}"]`);
+      if (!existing) {
+        const link = document.createElement('link');
+        link.rel = 'preconnect';
+        link.href = apiOrigin;
+        link.crossOrigin = 'anonymous';
+        document.head.appendChild(link);
+      }
+    }
+  } catch {
+    // Ignore invalid URL in non-standard environments
+  }
+}
+
 const TOKEN_KEY = 'daily_bharat_api_token';
 const CACHED_USER_KEY = 'mathura_today_cached_user';
 const PUBLIC_CACHE_KEY = 'mathura_today_public_cache';
+const WORKSPACE_CACHE_PREFIX = 'mathura_today_workspace_cache_';
+
+export interface CachedWorkspacePayload {
+  categories: NewsCategory[];
+  articles: NewsroomArticle[];
+  users: NewsroomUser[];
+  notifications: NewsroomNotification[];
+}
 
 export interface ApiErrorPayload {
   message?: string;
@@ -34,15 +66,42 @@ export class ApiError extends Error {
   }
 }
 
+function compactArticleForStorage(art: NewsroomArticle): NewsroomArticle {
+  return {
+    ...art,
+    featuredImage:
+      art.featuredImage?.startsWith('data:') && art.featuredImage.length > 150_000
+        ? ''
+        : art.featuredImage,
+    additionalImages: [],
+    videoUrl: art.videoUrl?.startsWith('data:') ? undefined : art.videoUrl,
+  };
+}
+
+function compactUserForStorage(user: NewsroomUser): NewsroomUser {
+  return {
+    ...user,
+    profileImage:
+      user.profileImage?.startsWith('data:') && user.profileImage.length > 100_000
+        ? undefined
+        : user.profileImage,
+  };
+}
+
 export function getApiToken(): string | null {
   return window.localStorage.getItem(TOKEN_KEY);
 }
 
 export function setApiToken(token: string | null): void {
-  if (token) window.localStorage.setItem(TOKEN_KEY, token);
-  else {
-    window.localStorage.removeItem(TOKEN_KEY);
-    window.localStorage.removeItem(CACHED_USER_KEY);
+  if (token) {
+    window.localStorage.setItem(TOKEN_KEY, token);
+    return;
+  }
+  const previousUser = getCachedUser();
+  window.localStorage.removeItem(TOKEN_KEY);
+  window.localStorage.removeItem(CACHED_USER_KEY);
+  if (previousUser?.id) {
+    window.localStorage.removeItem(`${WORKSPACE_CACHE_PREFIX}${previousUser.id}`);
   }
 }
 
@@ -59,7 +118,7 @@ export function getCachedUser(): NewsroomUser | null {
 export function setCachedUser(user: NewsroomUser | null): void {
   if (user) {
     try {
-      window.localStorage.setItem(CACHED_USER_KEY, JSON.stringify(user));
+      window.localStorage.setItem(CACHED_USER_KEY, JSON.stringify(compactUserForStorage(user)));
     } catch {
       // Ignore storage quota errors for optional cache
     }
@@ -85,18 +144,48 @@ export function setCachedPublicData(
   articles: NewsroomArticle[],
 ): void {
   try {
-    const compactArticles = articles.slice(0, 40).map((art) => ({
-      ...art,
-      featuredImage:
-        art.featuredImage?.startsWith('data:') && art.featuredImage.length > 150_000
-          ? ''
-          : art.featuredImage,
-      additionalImages: [],
-      videoUrl: art.videoUrl?.startsWith('data:') ? undefined : art.videoUrl,
-    }));
+    const compactArticles = articles.slice(0, 40).map(compactArticleForStorage);
     window.localStorage.setItem(
       PUBLIC_CACHE_KEY,
       JSON.stringify({ categories, articles: compactArticles }),
+    );
+  } catch {
+    // Ignore storage quota errors for optional cache
+  }
+}
+
+export function getCachedWorkspaceData(userId?: string | null): CachedWorkspacePayload | null {
+  if (!userId) return null;
+  try {
+    const raw = window.localStorage.getItem(`${WORKSPACE_CACHE_PREFIX}${userId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedWorkspacePayload>;
+    if (!Array.isArray(parsed.articles) || !Array.isArray(parsed.categories)) return null;
+    return {
+      categories: parsed.categories,
+      articles: parsed.articles,
+      users: Array.isArray(parsed.users) ? parsed.users : [],
+      notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function setCachedWorkspaceData(
+  userId: string | undefined | null,
+  payload: CachedWorkspacePayload,
+): void {
+  if (!userId) return;
+  try {
+    window.localStorage.setItem(
+      `${WORKSPACE_CACHE_PREFIX}${userId}`,
+      JSON.stringify({
+        categories: payload.categories,
+        articles: payload.articles.slice(0, 100).map(compactArticleForStorage),
+        users: payload.users.slice(0, 200).map(compactUserForStorage),
+        notifications: payload.notifications.slice(0, 100),
+      }),
     );
   } catch {
     // Ignore storage quota errors for optional cache
@@ -136,8 +225,8 @@ export async function apiRequest<T>(
       ? payload.details
           .map((item) => {
             if (item && typeof item === 'object' && 'message' in item) {
-              const path = 'path' in item && item.path ? `${String(item.path)}: ` : '';
-              return `${path}${String(item.message)}`;
+              const errPath = 'path' in item && item.path ? `${String(item.path)}: ` : '';
+              return `${errPath}${String(item.message)}`;
             }
             return '';
           })

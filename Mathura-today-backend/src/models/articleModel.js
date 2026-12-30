@@ -1,4 +1,5 @@
 const { query, withTransaction } = require('../config/database');
+const { buildSignedMediaUrl } = require('../utils/mediaToken');
 
 let schemaReadyPromise;
 
@@ -33,12 +34,25 @@ function toArticle(row, options = {}) {
   if (!row) return null;
   const mediaBaseUrl = options.mediaBaseUrl || '';
   let featuredImage = row.featured_image;
-  if (featuredImage === '__STREAM_IMAGE__' && mediaBaseUrl) {
-    featuredImage = `${mediaBaseUrl}/api/articles/${row.id}/image`;
+  if (
+    mediaBaseUrl &&
+    (featuredImage === '__STREAM_IMAGE__' ||
+      (typeof featuredImage === 'string' && featuredImage.startsWith('data:image/')))
+  ) {
+    featuredImage = row.status === 'Published'
+      ? `${mediaBaseUrl}/api/articles/${row.id}/image`
+      : buildSignedMediaUrl(mediaBaseUrl, `/api/articles/${row.id}/image`, 'article_image', row.id) || '';
   }
   let videoUrl = row.video_url;
-  if (videoUrl === '__STREAM_VIDEO__' && mediaBaseUrl) {
-    videoUrl = `${mediaBaseUrl}/api/articles/${row.id}/video`;
+  if (
+    mediaBaseUrl &&
+    (videoUrl === '__STREAM_VIDEO__' ||
+      videoUrl === '__HAS_UPLOADED_VIDEO__' ||
+      (typeof videoUrl === 'string' && videoUrl.startsWith('data:video/')))
+  ) {
+    videoUrl = row.status === 'Published'
+      ? `${mediaBaseUrl}/api/articles/${row.id}/video`
+      : buildSignedMediaUrl(mediaBaseUrl, `/api/articles/${row.id}/video`, 'article_video', row.id) || '__HAS_UPLOADED_VIDEO__';
   }
   const additionalImages = row.additional_images || [];
   const additionalImagesCount =
@@ -89,7 +103,7 @@ async function findById(id, client = { query }) {
   return result.rows[0] || null;
 }
 
-async function list({ user, status, categoryId, city, search, sort, period, mediaBaseUrl = '', limit = 50, offset = 0 }) {
+async function list({ user, status, categoryId, city, search, sort, period, mediaBaseUrl = '', limit = 100, offset = 0 }) {
   await ensureViewsSchema();
   const values = [];
   const conditions = [];
@@ -141,14 +155,13 @@ async function list({ user, status, categoryId, city, search, sort, period, medi
        a.id, a.slug, a.headline, a.short_description, a.content,
        a.category_id, a.state, a.city,
        CASE
-         WHEN a.status = 'Published' AND a.featured_image LIKE 'data:image/%' THEN '__STREAM_IMAGE__'
+         WHEN a.featured_image LIKE 'data:image/%' THEN '__STREAM_IMAGE__'
          ELSE a.featured_image
        END AS featured_image,
        '{}'::text[] AS additional_images,
        COALESCE(cardinality(a.additional_images), 0)::int AS additional_images_count,
        CASE
-         WHEN a.status = 'Published' AND a.video_url LIKE 'data:video/%' THEN '__STREAM_VIDEO__'
-         WHEN a.video_url LIKE 'data:video/%' THEN '__HAS_UPLOADED_VIDEO__'
+         WHEN a.video_url LIKE 'data:video/%' THEN '__STREAM_VIDEO__'
          ELSE a.video_url
        END AS video_url,
        a.source_links, a.author_id, a.author_name, a.author_role,
@@ -209,7 +222,7 @@ async function recordView(id) {
   });
 }
 
-async function insert(data, user, status, slug, client) {
+async function insert(data, user, status, slug, client, options = {}) {
   const result = await client.query(
     `INSERT INTO articles
       (slug, headline, short_description, content, category_id, state, city, featured_image,
@@ -226,10 +239,10 @@ async function insert(data, user, status, slug, client) {
       user.role === 'editor' ? user.id : null, user.role === 'editor' ? user.fullName : null, status,
     ],
   );
-  return toArticle(result.rows[0]);
+  return toArticle(result.rows[0], options);
 }
 
-async function update(id, data, client) {
+async function update(id, data, client, options = {}) {
   const result = await client.query(
     `UPDATE articles SET
        headline = COALESCE($2, headline),
@@ -264,7 +277,7 @@ async function update(id, data, client) {
       data.setPublishedAt === true, data.clearPublishedAt === true,
     ],
   );
-  return toArticle(result.rows[0]);
+  return toArticle(result.rows[0], options);
 }
 
 const SHOWCASE_CONFIG = {

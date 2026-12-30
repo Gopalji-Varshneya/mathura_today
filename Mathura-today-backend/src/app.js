@@ -1,5 +1,6 @@
 const cors = require('cors');
 const express = require('express');
+const zlib = require('node:zlib');
 const { rateLimit } = require('express-rate-limit');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -20,6 +21,26 @@ const allowedOrigins = process.env.FRONTEND_URL
   : true;
 app.use(cors({ origin: allowedOrigins }));
 app.use(express.json({ limit: '12mb' }));
+app.use((req, res, next) => {
+  const acceptsGzip = /\bgzip\b/i.test(req.get('accept-encoding') || '');
+  if (!acceptsGzip) return next();
+  const originalJson = res.json.bind(res);
+  res.json = (payload) => {
+    const raw = JSON.stringify(payload);
+    if (!raw || raw.length < 1024) {
+      return originalJson(payload);
+    }
+    return zlib.gzip(Buffer.from(raw, 'utf8'), (err, compressed) => {
+      if (err) return originalJson(payload);
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', String(compressed.length));
+      return res.end(compressed);
+    });
+  };
+  return next();
+});
 app.use(morgan('dev'));
 // Public media, before the rate limiter; the header lets the website's domain display it
 app.use('/uploads', express.static(require('./routes/uploadRoutes').UPLOAD_DIR, {

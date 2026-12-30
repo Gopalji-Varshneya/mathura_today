@@ -5,9 +5,11 @@ import {
   getApiToken,
   getCachedPublicData,
   getCachedUser,
+  getCachedWorkspaceData,
   setApiToken,
   setCachedPublicData,
   setCachedUser,
+  setCachedWorkspaceData,
 } from '../services/api';
 import type {
   AccountStatus,
@@ -45,30 +47,60 @@ const EMPTY_STATE: State = {
   currentUser: null,
 };
 
+function syncCaches(next: State) {
+  if (next.categories.length > 0) {
+    setCachedPublicData(
+      next.categories,
+      next.articles.filter((a) => a.status === 'Published'),
+    );
+  }
+  if (next.currentUser?.id) {
+    setCachedWorkspaceData(next.currentUser.id, {
+      categories: next.categories,
+      articles: next.articles,
+      users: next.users,
+      notifications: next.notifications,
+    });
+  }
+}
+
 export function NewsroomProvider({ children }: NewsroomProviderProps) {
   const [state, setState] = useState<State>(() => {
+    const token = getApiToken();
+    const cachedUser = token ? getCachedUser() : null;
+    const workspaceCache = cachedUser ? getCachedWorkspaceData(cachedUser.id) : null;
     const publicCache = getCachedPublicData();
+
     return {
-      ...EMPTY_STATE,
-      categories: publicCache?.categories ?? [],
-      articles: publicCache?.articles ?? [],
-      currentUser: getApiToken() ? getCachedUser() : null,
+      users: workspaceCache?.users ?? [],
+      articles: workspaceCache?.articles ?? publicCache?.articles ?? [],
+      categories: workspaceCache?.categories ?? publicCache?.categories ?? [],
+      notifications: workspaceCache?.notifications ?? [],
+      currentUser: cachedUser,
     };
   });
   const [isAuthLoading, setIsAuthLoading] = useState(() =>
     Boolean(getApiToken()) && !getCachedUser(),
   );
   const [isPublicLoading, setIsPublicLoading] = useState(() => !getCachedPublicData());
+  const [isWorkspaceLoading, setIsWorkspaceLoading] = useState(() => {
+    const token = getApiToken();
+    if (!token) return false;
+    const cachedUser = getCachedUser();
+    return !getCachedWorkspaceData(cachedUser?.id);
+  });
 
   const upsertArticleInState = useCallback((article: NewsroomArticle) => {
     setState((prev) => {
       const exists = prev.articles.some((a) => a.id === article.id);
-      return {
+      const next: State = {
         ...prev,
         articles: exists
           ? prev.articles.map((a) => (a.id === article.id ? article : a))
           : [article, ...prev.articles],
       };
+      syncCaches(next);
+      return next;
     });
   }, []);
 
@@ -85,55 +117,118 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
           ? articleResponse.articles.filter((a) => a.status === 'Published')
           : articleResponse.articles,
       );
-      setState((prev) => ({
-        ...prev,
-        categories: categoryResponse.categories,
-        articles: articleResponse.articles,
-      }));
+      setState((prev) => {
+        const next: State = {
+          ...prev,
+          categories: categoryResponse.categories,
+          articles: articleResponse.articles,
+        };
+        syncCaches(next);
+        return next;
+      });
     } finally {
       setIsPublicLoading(false);
     }
   }, []);
 
   const refreshAuthenticatedData = useCallback(async (user: NewsroomUser) => {
-    const requests: Promise<unknown>[] = [
-      apiRequest<{ articles: NewsroomArticle[] }>('/articles'),
-      apiRequest<{ notifications: NewsroomNotification[] }>('/notifications'),
-    ];
-    if (user.role === 'super_admin') {
-      requests.push(apiRequest<{ users: NewsroomUser[] }>('/users'));
-    }
-    const [articleResponse, notificationResponse, userResponse] = await Promise.all(requests);
-    const nextArticles = (articleResponse as { articles: NewsroomArticle[] }).articles;
-    setState((prev) => {
-      if (prev.categories.length > 0) {
-        setCachedPublicData(
-          prev.categories,
-          nextArticles.filter((a) => a.status === 'Published'),
-        );
+    try {
+      const requests: Promise<unknown>[] = [
+        apiRequest<{ articles: NewsroomArticle[] }>('/articles'),
+        apiRequest<{ notifications: NewsroomNotification[] }>('/notifications'),
+      ];
+      if (user.role === 'super_admin') {
+        requests.push(apiRequest<{ users: NewsroomUser[] }>('/users'));
       }
-      return {
-        ...prev,
-        articles: nextArticles,
-        notifications: (notificationResponse as { notifications: NewsroomNotification[] }).notifications,
-        users: userResponse
-          ? (userResponse as { users: NewsroomUser[] }).users
-          : prev.users,
-      };
-    });
+      const [articleResponse, notificationResponse, userResponse] = await Promise.all(requests);
+      const nextArticles = (articleResponse as { articles: NewsroomArticle[] }).articles;
+      const nextNotifications = (notificationResponse as { notifications: NewsroomNotification[] }).notifications;
+      const nextUsers = userResponse
+        ? (userResponse as { users: NewsroomUser[] }).users
+        : undefined;
+
+      setState((prev) => {
+        const next: State = {
+          ...prev,
+          articles: nextArticles,
+          notifications: nextNotifications,
+          users: nextUsers ?? prev.users,
+        };
+        syncCaches(next);
+        return next;
+      });
+    } finally {
+      setIsWorkspaceLoading(false);
+      setIsPublicLoading(false);
+    }
   }, []);
 
   const refreshNotifications = useCallback(async () => {
     const notificationResponse = await apiRequest<{ notifications: NewsroomNotification[] }>('/notifications');
-    setState((prev) => ({
-      ...prev,
-      notifications: notificationResponse.notifications,
-    }));
+    setState((prev) => {
+      const next: State = {
+        ...prev,
+        notifications: notificationResponse.notifications,
+      };
+      syncCaches(next);
+      return next;
+    });
   }, []);
 
   useEffect(() => {
     if (!getApiToken()) {
       refreshPublicData().catch((error) => console.error('Failed to load public data:', error));
+      return;
+    }
+
+    const cachedUser = getCachedUser();
+    if (cachedUser) {
+      // Fire every request in parallel so initial dashboard sync completes in 1 network round-trip
+      const parallelCalls: Promise<unknown>[] = [
+        apiRequest<{ categories: NewsCategory[] }>('/categories', {}, false),
+        apiRequest<{ user: NewsroomUser }>('/auth/me'),
+        apiRequest<{ articles: NewsroomArticle[] }>('/articles'),
+        apiRequest<{ notifications: NewsroomNotification[] }>('/notifications'),
+      ];
+      if (cachedUser.role === 'super_admin') {
+        parallelCalls.push(apiRequest<{ users: NewsroomUser[] }>('/users'));
+      }
+
+      Promise.all(parallelCalls)
+        .then(async ([categoryResponse, meResponse, articleResponse, notificationResponse, userResponse]) => {
+          const user = (meResponse as { user: NewsroomUser }).user;
+          setCachedUser(user);
+          let resolvedUsers = userResponse
+            ? (userResponse as { users: NewsroomUser[] }).users
+            : [];
+          if (user.role === 'super_admin' && cachedUser.role !== 'super_admin') {
+            const extraUsers = await apiRequest<{ users: NewsroomUser[] }>('/users');
+            resolvedUsers = extraUsers.users;
+          }
+          setState((prev) => {
+            const next: State = {
+              categories: (categoryResponse as { categories: NewsCategory[] }).categories,
+              articles: (articleResponse as { articles: NewsroomArticle[] }).articles,
+              notifications: (notificationResponse as { notifications: NewsroomNotification[] }).notifications,
+              users: user.role === 'super_admin' ? resolvedUsers : prev.users,
+              currentUser: user,
+            };
+            syncCaches(next);
+            return next;
+          });
+          setIsAuthLoading(false);
+          setIsWorkspaceLoading(false);
+          setIsPublicLoading(false);
+        })
+        .catch((error) => {
+          if (error instanceof ApiError && error.status === 401) {
+            setApiToken(null);
+            setState((prev) => ({ ...prev, currentUser: null, users: [], notifications: [] }));
+          }
+          setIsAuthLoading(false);
+          setIsWorkspaceLoading(false);
+          refreshPublicData().catch((err) => console.error('Failed to load public data:', err));
+        });
       return;
     }
 
@@ -143,24 +238,26 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     ])
       .then(async ([categoryResponse, { user }]) => {
         setCachedUser(user);
+        const existingCache = getCachedWorkspaceData(user.id);
         setState((prev) => ({
           ...prev,
           categories: categoryResponse.categories,
+          articles: existingCache?.articles ?? prev.articles,
+          users: existingCache?.users ?? prev.users,
+          notifications: existingCache?.notifications ?? prev.notifications,
           currentUser: user,
         }));
         setIsAuthLoading(false);
-        try {
-          await refreshAuthenticatedData(user);
-        } finally {
-          setIsPublicLoading(false);
-        }
+        setIsWorkspaceLoading(!existingCache);
+        await refreshAuthenticatedData(user);
       })
       .catch((error) => {
         if (error instanceof ApiError && error.status === 401) {
           setApiToken(null);
-          setState((prev) => ({ ...prev, currentUser: null }));
+          setState((prev) => ({ ...prev, currentUser: null, users: [], notifications: [] }));
         }
         setIsAuthLoading(false);
+        setIsWorkspaceLoading(false);
         refreshPublicData().catch((err) => console.error('Failed to load public data:', err));
       });
   }, [refreshPublicData, refreshAuthenticatedData]);
@@ -180,9 +277,21 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
       );
       setApiToken(response.token);
       setCachedUser(response.user);
+      const workspaceCache = getCachedWorkspaceData(response.user.id);
       setIsAuthLoading(false);
-      setState((prev) => ({ ...prev, currentUser: response.user }));
-      await refreshAuthenticatedData(response.user);
+      setIsWorkspaceLoading(!workspaceCache);
+      setState((prev) => ({
+        ...prev,
+        currentUser: response.user,
+        articles: workspaceCache?.articles ?? prev.articles,
+        users: workspaceCache?.users ?? [],
+        notifications: workspaceCache?.notifications ?? [],
+        categories: workspaceCache?.categories.length ? workspaceCache.categories : prev.categories,
+      }));
+      // Sync live workspace data immediately without blocking login navigation
+      void refreshAuthenticatedData(response.user).catch(() => {
+        setIsWorkspaceLoading(false);
+      });
       return { ok: true, user: response.user };
     } catch (error) {
       if (error instanceof ApiError) {
@@ -202,15 +311,17 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
   const logout = useCallback(async () => {
     try {
       await apiRequest('/auth/logout', { method: 'POST' });
+    } catch {
+      // Clear local session even if logout network call fails
     } finally {
       setApiToken(null);
+      setIsWorkspaceLoading(false);
       setState((prev) => ({
-        ...prev,
-        currentUser: null,
-        users: [],
-        notifications: [],
+        ...EMPTY_STATE,
+        categories: prev.categories,
+        articles: prev.articles.filter((a) => a.status === 'Published'),
       }));
-      await refreshPublicData();
+      void refreshPublicData().catch(() => {});
     }
   }, [refreshPublicData]);
 
@@ -250,32 +361,71 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     }
   }, []);
 
-  const approveRegistration = useCallback(async (userId: string) => {
-    await apiRequest(`/users/${userId}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status: 'approved' }),
-    });
-    if (state.currentUser) await refreshAuthenticatedData(state.currentUser);
-  }, [refreshAuthenticatedData, state.currentUser]);
-
-  const rejectRegistration = useCallback(async (userId: string, reason?: string) => {
-    await apiRequest(`/users/${userId}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status: 'rejected', rejectionReason: reason }),
-    });
-    if (state.currentUser) await refreshAuthenticatedData(state.currentUser);
-  }, [refreshAuthenticatedData, state.currentUser]);
-
-  const setUserAccountStatus = useCallback(async (
+  const updateUserStatusOptimistic = useCallback(async (
     userId: string,
     status: AccountStatus,
+    rejectionReason?: string,
   ) => {
-    await apiRequest(`/users/${userId}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status }),
+    let previousUsers: NewsroomUser[] = [];
+    setState((prev) => {
+      previousUsers = prev.users;
+      const next: State = {
+        ...prev,
+        users: prev.users.map((u) =>
+          u.id === userId
+            ? {
+                ...u,
+                status,
+                rejectionReason: status === 'rejected' ? rejectionReason ?? u.rejectionReason : undefined,
+              }
+            : u,
+        ),
+      };
+      syncCaches(next);
+      return next;
     });
-    if (state.currentUser) await refreshAuthenticatedData(state.currentUser);
-  }, [refreshAuthenticatedData, state.currentUser]);
+
+    try {
+      const response = await apiRequest<{ user: NewsroomUser }>(`/users/${userId}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status,
+          ...(rejectionReason ? { rejectionReason } : {}),
+        }),
+      });
+      setState((prev) => {
+        const next: State = {
+          ...prev,
+          users: prev.users.map((u) => (u.id === userId ? response.user : u)),
+        };
+        syncCaches(next);
+        return next;
+      });
+      void refreshNotifications().catch(() => {});
+    } catch (error) {
+      setState((prev) => {
+        const next: State = { ...prev, users: previousUsers };
+        syncCaches(next);
+        return next;
+      });
+      throw error;
+    }
+  }, [refreshNotifications]);
+
+  const approveRegistration = useCallback(
+    (userId: string) => updateUserStatusOptimistic(userId, 'approved'),
+    [updateUserStatusOptimistic],
+  );
+
+  const rejectRegistration = useCallback(
+    (userId: string, reason?: string) => updateUserStatusOptimistic(userId, 'rejected', reason),
+    [updateUserStatusOptimistic],
+  );
+
+  const setUserAccountStatus = useCallback(
+    (userId: string, status: AccountStatus) => updateUserStatusOptimistic(userId, status),
+    [updateUserStatusOptimistic],
+  );
 
   const saveArticle = useCallback(async (
     payload: ArticleUpsertPayload,
@@ -392,25 +542,47 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
   );
 
   const addCategory = useCallback(async (labelHi: string, labelEn: string) => {
-    await apiRequest('/categories', {
+    const response = await apiRequest<{ category: NewsCategory }>('/categories', {
       method: 'POST',
       body: JSON.stringify({ label: { hi: labelHi, en: labelEn } }),
     });
-    await refreshPublicData();
-  }, [refreshPublicData]);
+    setState((prev) => {
+      const next: State = {
+        ...prev,
+        categories: [...prev.categories, response.category],
+      };
+      syncCaches(next);
+      return next;
+    });
+  }, []);
 
   const deleteCategory = useCallback(async (categoryId: string) => {
     await apiRequest(`/categories/${encodeURIComponent(categoryId)}`, {
       method: 'DELETE',
     });
-    await refreshPublicData();
-  }, [refreshPublicData]);
+    setState((prev) => {
+      const next: State = {
+        ...prev,
+        categories: prev.categories.filter((c) => c.id !== categoryId),
+      };
+      syncCaches(next);
+      return next;
+    });
+  }, []);
 
-  const markNotificationsRead = useCallback(async (role: UserRole) => {
-    void role;
-    await apiRequest('/notifications/read-all', { method: 'PATCH' });
-    if (state.currentUser) await refreshAuthenticatedData(state.currentUser);
-  }, [refreshAuthenticatedData, state.currentUser]);
+  const markNotificationsRead = useCallback((role: UserRole) => {
+    setState((prev) => {
+      const next: State = {
+        ...prev,
+        notifications: prev.notifications.map((n) =>
+          n.targetRole === role ? { ...n, read: true } : n,
+        ),
+      };
+      syncCaches(next);
+      return next;
+    });
+    void apiRequest('/notifications/read-all', { method: 'PATCH' }).catch(() => {});
+  }, []);
 
   const resetDemoData = useCallback(async () => {
     if (state.currentUser) {
@@ -418,10 +590,14 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
         apiRequest<{ categories: NewsCategory[] }>('/categories', {}, false),
         refreshAuthenticatedData(state.currentUser),
       ]);
-      setState((prev) => ({
-        ...prev,
-        categories: categoryResponse.categories,
-      }));
+      setState((prev) => {
+        const next: State = {
+          ...prev,
+          categories: categoryResponse.categories,
+        };
+        syncCaches(next);
+        return next;
+      });
       return;
     }
     await refreshPublicData();
@@ -438,20 +614,24 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
         };
       }>(`/articles/${encodeURIComponent(articleId)}/view`, { method: 'POST' }, false);
       if (response?.views) {
-        setState((prev) => ({
-          ...prev,
-          articles: prev.articles.map((art) =>
-            art.id === articleId
-              ? {
-                  ...art,
-                  viewsCount: response.views.viewsCount,
-                  views24h: response.views.views24h,
-                  viewsWeek: response.views.viewsWeek,
-                  viewsMonth: response.views.viewsMonth,
-                }
-              : art,
-          ),
-        }));
+        setState((prev) => {
+          const next: State = {
+            ...prev,
+            articles: prev.articles.map((art) =>
+              art.id === articleId
+                ? {
+                    ...art,
+                    viewsCount: response.views.viewsCount,
+                    views24h: response.views.views24h,
+                    viewsWeek: response.views.viewsWeek,
+                    viewsMonth: response.views.viewsMonth,
+                  }
+                : art,
+            ),
+          };
+          syncCaches(next);
+          return next;
+        });
       }
     } catch {
       // Ignore view-tracking errors so reading experience is never interrupted
@@ -466,23 +646,27 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
         Boolean(getApiToken()),
       );
       if (response?.article) {
-        setState((prev) => ({
-          ...prev,
-          articles: prev.articles.some((a) => a.id === response.article.id)
-            ? prev.articles.map((a) =>
-                a.id === response.article.id
-                  ? {
-                      ...a,
-                      ...response.article,
-                      viewsCount: response.article.viewsCount ?? a.viewsCount,
-                      views24h: a.views24h,
-                      viewsWeek: a.viewsWeek,
-                      viewsMonth: a.viewsMonth,
-                    }
-                  : a,
-              )
-            : [response.article, ...prev.articles],
-        }));
+        setState((prev) => {
+          const next: State = {
+            ...prev,
+            articles: prev.articles.some((a) => a.id === response.article.id)
+              ? prev.articles.map((a) =>
+                  a.id === response.article.id
+                    ? {
+                        ...a,
+                        ...response.article,
+                        viewsCount: response.article.viewsCount ?? a.viewsCount,
+                        views24h: a.views24h,
+                        viewsWeek: a.viewsWeek,
+                        viewsMonth: a.viewsMonth,
+                      }
+                    : a,
+                )
+              : [response.article, ...prev.articles],
+          };
+          syncCaches(next);
+          return next;
+        });
         return response.article;
       }
       return null;
@@ -504,10 +688,14 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
       },
     );
     if (response?.articles) {
-      setState((prev) => ({
-        ...prev,
-        articles: response.articles,
-      }));
+      setState((prev) => {
+        const next: State = {
+          ...prev,
+          articles: response.articles,
+        };
+        syncCaches(next);
+        return next;
+      });
     }
   }, []);
 
@@ -519,6 +707,7 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     currentUser: state.currentUser,
     isAuthLoading,
     isPublicLoading,
+    isWorkspaceLoading,
     loginWithCredentials,
     logout,
     registerUser,
@@ -546,6 +735,7 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     state,
     isAuthLoading,
     isPublicLoading,
+    isWorkspaceLoading,
     loginWithCredentials,
     logout,
     registerUser,
