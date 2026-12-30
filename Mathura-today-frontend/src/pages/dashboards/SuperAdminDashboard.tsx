@@ -14,6 +14,7 @@ import {
   LogOut,
   Plus,
   Save,
+  Search,
   ShieldCheck,
   Trash2,
   UserCheck,
@@ -46,10 +47,11 @@ type AdminTab =
   | 'published'
   | 'my-articles'
   | 'create'
-  | 'registrations'
   | 'editors'
   | 'reporters'
   | 'categories';
+
+type StaffStatusFilter = 'all' | 'approved' | 'pending' | 'rejected';
 
 /**
  * Super Admin Workspace (/dashboard/super-admin).
@@ -79,7 +81,9 @@ export function SuperAdminDashboard() {
   } = useNewsroom();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
-  const [regRoleTab, setRegRoleTab] = useState<'editor' | 'reporter'>('editor');
+  const [staffFilter, setStaffFilter] = useState<StaffStatusFilter>('all');
+  const [staffSearchQuery, setStaffSearchQuery] = useState('');
+  const [articleSearchQuery, setArticleSearchQuery] = useState('');
   const [previewArticle, setPreviewArticle] = useState<NewsroomArticle | null>(null);
   const [reviewArticleId, setReviewArticleId] = useState<string | null>(null);
   const [isEditingInline, setIsEditingInline] = useState(false);
@@ -109,6 +113,8 @@ export function SuperAdminDashboard() {
   );
   const editorRequests = users.filter((u) => u.role === 'editor');
   const reporterRequests = users.filter((u) => u.role === 'reporter');
+  const pendingEditors = editorRequests.filter((u) => u.status === 'pending');
+  const pendingReporters = reporterRequests.filter((u) => u.status === 'pending');
   const reporterSubmissions = articles.filter(
     (a) => a.authorRole === 'reporter' && a.status !== 'Draft',
   );
@@ -148,13 +154,17 @@ export function SuperAdminDashboard() {
     { id: 'my-articles', label: isHi ? 'मेरे लेख' : 'My Articles', icon: <FileText className="h-4 w-4" /> },
     { id: 'create', label: isHi ? 'नया लेख लिखें' : 'Create New Article', icon: <FilePlus2 className="h-4 w-4" /> },
     {
-      id: 'registrations',
-      label: isHi ? 'पंजीकरण अनुरोध' : 'Registration Requests',
-      icon: <UserCheck className="h-4 w-4" />,
-      badgeCount: pendingRegistrations.length,
+      id: 'editors',
+      label: isHi ? 'संपादक प्रबंधन' : 'Manage Editors',
+      icon: <Users className="h-4 w-4" />,
+      badgeCount: pendingEditors.length,
     },
-    { id: 'editors', label: isHi ? 'संपादक प्रबंधन' : 'Manage Editors', icon: <Users className="h-4 w-4" /> },
-    { id: 'reporters', label: isHi ? 'रिपोर्टर प्रबंधन' : 'Manage Reporters', icon: <Users className="h-4 w-4" /> },
+    {
+      id: 'reporters',
+      label: isHi ? 'रिपोर्टर प्रबंधन' : 'Manage Reporters',
+      icon: <Users className="h-4 w-4" />,
+      badgeCount: pendingReporters.length,
+    },
     { id: 'categories', label: isHi ? 'समाचार श्रेणियां' : 'News Categories', icon: <FolderKanban className="h-4 w-4" /> },
     { id: 'logout', label: isHi ? 'लॉगआउट' : 'Logout', icon: <LogOut className="h-4 w-4" /> },
   ];
@@ -331,7 +341,68 @@ export function SuperAdminDashboard() {
     }
   };
 
-  const activeRegList = regRoleTab === 'editor' ? editorRequests : reporterRequests;
+  const matchesArticleSearch = (art: NewsroomArticle) => {
+    const q = articleSearchQuery.trim().toLowerCase();
+    if (!q) return true;
+    const cat = categories.find((c) => c.id === art.categoryId);
+    const haystack = [
+      art.headline,
+      art.shortDescription,
+      art.authorName,
+      art.assignedEditorName,
+      art.city,
+      art.state,
+      art.status,
+      art.categoryId,
+      cat?.label.hi,
+      cat?.label.en,
+      art.submittedAt,
+      art.publishedAt,
+      art.updatedAt,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(q);
+  };
+
+  const filteredReporterSubmissions = reporterSubmissions.filter(matchesArticleSearch);
+  const filteredApprovalQueue = approvalQueue.filter(matchesArticleSearch);
+  const filteredPublishedArticles = publishedArticles.filter(matchesArticleSearch);
+
+  const staffBaseList = activeTab === 'editors' ? editorRequests : reporterRequests;
+  const staffCounts = {
+    all: staffBaseList.length,
+    approved: staffBaseList.filter((u) => u.status === 'approved').length,
+    pending: staffBaseList.filter((u) => u.status === 'pending').length,
+    rejected: staffBaseList.filter((u) => u.status === 'rejected').length,
+  };
+  const filteredStaffList = staffBaseList.filter((u) => {
+    if (staffFilter !== 'all' && u.status !== staffFilter) return false;
+    const q = staffSearchQuery.trim().toLowerCase();
+    if (!q) return true;
+    const statusTerms =
+      u.status === 'approved'
+        ? 'approved active स्वीकृत सक्रिय'
+        : u.status === 'pending'
+          ? 'pending request requests लंबित अनुरोध'
+          : 'rejected suspended inactive अस्वीकृत निष्क्रिय सस्पेंड';
+    const haystack = [
+      u.fullName,
+      u.email,
+      u.phone,
+      u.city,
+      u.state,
+      u.bio,
+      u.registeredAt,
+      u.role,
+      statusTerms,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(q);
+  });
 
   return (
     <WorkspaceLayout
@@ -345,7 +416,12 @@ export function SuperAdminDashboard() {
       navItems={navItems}
       activeTab={activeTab}
       onSelectTab={(tab) => {
-        setActiveTab(tab as AdminTab);
+        const nextTab = tab as AdminTab;
+        if (nextTab === 'editors' || nextTab === 'reporters') {
+          setStaffFilter('all');
+          setStaffSearchQuery('');
+        }
+        setActiveTab(nextTab);
         setReviewArticleId(null);
       }}
     >
@@ -711,7 +787,11 @@ export function SuperAdminDashboard() {
                 </h2>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('registrations')}
+                  onClick={() => {
+                    setStaffFilter('pending');
+                    setStaffSearchQuery('');
+                    setActiveTab(pendingEditors.length > 0 ? 'editors' : 'reporters');
+                  }}
                   className="text-xs font-bold text-[#C62828] hover:underline cursor-pointer"
                 >
                   {isHi ? 'सभी देखें' : 'View All'}
@@ -783,20 +863,48 @@ export function SuperAdminDashboard() {
       {/* REPORTER SUBMISSIONS */}
       {!activeReviewArticle && activeTab === 'submissions' ? (
         <div className="space-y-4">
-          <div>
-            <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-              {isHi ? 'रिपोर्टर समाचार प्रस्तुतियां' : 'Reporter Submissions'}
-            </h2>
-            <p className="text-xs text-[#595959]">
-              {isHi
-                ? 'रिपोर्टरों द्वारा भेजी गई सभी खबरें। सुपर एडमिन किसी भी रिपोर्ट की समीक्षा, संपादन, सुधार अनुरोध या सीधे प्रकाशन कर सकता है।'
-                : 'All reports filed by Reporters. Super Admin can review, edit, request corrections, reject, or approve & publish directly.'}
-            </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="hindi-headline text-xl font-bold text-[#252525]">
+                {isHi ? 'रिपोर्टर समाचार प्रस्तुतियां' : 'Reporter Submissions'}
+              </h2>
+              <p className="text-xs text-[#595959]">
+                {isHi
+                  ? 'रिपोर्टरों द्वारा भेजी गई सभी खबरें। सुपर एडमिन किसी भी रिपोर्ट की समीक्षा, संपादन, सुधार अनुरोध या सीधे प्रकाशन कर सकता है।'
+                  : 'All reports filed by Reporters. Super Admin can review, edit, request corrections, reject, or approve & publish directly.'}
+              </p>
+            </div>
+            <div className="relative w-full sm:w-80">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6B6B6B]" />
+              <input
+                type="search"
+                value={articleSearchQuery}
+                onChange={(e) => setArticleSearchQuery(e.target.value)}
+                placeholder={isHi ? 'शीर्षक, रिपोर्टर, श्रेणी, संपादक या स्थिति खोजें...' : 'Search headline, reporter, category, editor...'}
+                className="w-full rounded-md border border-[#D0CCC2] bg-white py-2 pr-8 pl-9 text-xs text-[#252525] focus:border-[#C62828] focus:outline-none"
+              />
+              {articleSearchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setArticleSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#6B6B6B] hover:text-[#252525] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
           </div>
 
-          {reporterSubmissions.length === 0 ? (
+          {filteredReporterSubmissions.length === 0 ? (
             <div className="rounded-md border border-[#E5E2DA] bg-white p-8 text-center text-sm text-[#6B6B6B]">
-              {isHi ? 'अभी कोई रिपोर्टर प्रस्तुति उपलब्ध नहीं है।' : 'No reporter submissions available.'}
+              {articleSearchQuery
+                ? isHi
+                  ? 'खोज से मेल खाने वाली कोई रिपोर्टर प्रस्तुति नहीं मिली।'
+                  : 'No reporter submissions match your search.'
+                : isHi
+                  ? 'अभी कोई रिपोर्टर प्रस्तुति उपलब्ध नहीं है।'
+                  : 'No reporter submissions available.'}
             </div>
           ) : (
             <div className="overflow-x-auto rounded-md border border-[#E5E2DA] bg-white">
@@ -813,7 +921,7 @@ export function SuperAdminDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E5E2DA]">
-                  {reporterSubmissions.map((art) => (
+                  {filteredReporterSubmissions.map((art) => (
                     <tr key={art.id} className="hover:bg-[#FAFAF8]">
                       <td className="px-4 py-3 font-semibold text-[#252525]">{art.headline}</td>
                       <td className="px-4 py-3">{art.authorName}</td>
@@ -946,150 +1054,55 @@ export function SuperAdminDashboard() {
         </div>
       ) : null}
 
-      {/* REGISTRATION REQUESTS */}
-      {!activeReviewArticle && activeTab === 'registrations' ? (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-                {isHi ? 'पंजीकरण अनुरोध' : 'Registration Requests'}
-              </h2>
-              <p className="text-xs text-[#595959]">
-                {isHi
-                  ? 'नए संपादक और रिपोर्टर आवेदनों की जांच कर स्वीकृति दें।'
-                  : 'Review and approve or reject new Editor and Reporter applications.'}
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setRegRoleTab('editor')}
-                className={`rounded-md border px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
-                  regRoleTab === 'editor'
-                    ? 'border-[#C62828] bg-[#C62828] text-white'
-                    : 'border-[#D0CCC2] bg-white text-[#252525]'
-                }`}
-              >
-                {isHi ? 'संपादक आवेदन' : 'Editor Requests'} ({editorRequests.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setRegRoleTab('reporter')}
-                className={`rounded-md border px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
-                  regRoleTab === 'reporter'
-                    ? 'border-[#C62828] bg-[#C62828] text-white'
-                    : 'border-[#D0CCC2] bg-white text-[#252525]'
-                }`}
-              >
-                {isHi ? 'रिपोर्टर आवेदन' : 'Reporter Requests'} ({reporterRequests.length})
-              </button>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto rounded-md border border-[#E5E2DA] bg-white">
-            <table className="w-full min-w-[720px] border-collapse text-left text-xs">
-              <thead className="border-b border-[#E5E2DA] bg-[#FAFAF8] text-[#4A4A4A]">
-                <tr>
-                  <th className="px-4 py-3 font-bold">{isHi ? 'नाम' : 'Name'}</th>
-                  <th className="px-4 py-3 font-bold">{isHi ? 'ईमेल' : 'Email'}</th>
-                  <th className="px-4 py-3 font-bold">{isHi ? 'फ़ोन' : 'Phone'}</th>
-                  <th className="px-4 py-3 font-bold">{isHi ? 'भूमिका' : 'Role'}</th>
-                  <th className="px-4 py-3 font-bold">{isHi ? 'पंजीकरण तिथि' : 'Registration Date'}</th>
-                  <th className="px-4 py-3 font-bold">{isHi ? 'स्थिति' : 'Status'}</th>
-                  <th className="px-4 py-3 font-bold">{isHi ? 'कार्रवाई' : 'Actions'}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E5E2DA]">
-                {activeRegList.map((u) => (
-                  <tr key={u.id} className="hover:bg-[#FAFAF8]">
-                    <td className="px-4 py-3 font-semibold text-[#252525]">{u.fullName}</td>
-                    <td className="px-4 py-3 font-[Inter,sans-serif] text-[#4A4A4A]">{u.email}</td>
-                    <td className="px-4 py-3 font-[Inter,sans-serif] text-[#4A4A4A]">{u.phone}</td>
-                    <td className="px-4 py-3 text-[#252525]">
-                      {u.role === 'editor'
-                        ? isHi
-                          ? 'संपादक'
-                          : 'Editor'
-                        : isHi
-                          ? 'रिपोर्टर'
-                          : 'Reporter'}
-                    </td>
-                    <td className="px-4 py-3 font-[Inter,sans-serif] text-[#595959]">
-                      {u.registeredAt}
-                    </td>
-                    <td className="px-4 py-3">
-                      <AccountStatusBadge status={u.status} language={language} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Button size="sm" variant="outline" onClick={() => setViewUser(u)}>
-                          {isHi ? 'विवरण देखें' : 'View Details'}
-                        </Button>
-                        {u.status !== 'approved' ? (
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            onClick={() => {
-                              approveRegistration(u.id);
-                              showToast(
-                                isHi
-                                  ? `${u.fullName} को स्वीकृत किया गया।`
-                                  : `${u.fullName} has been approved.`,
-                              );
-                            }}
-                          >
-                            {isHi ? 'स्वीकृत करें' : 'Approve'}
-                          </Button>
-                        ) : null}
-                        {u.status !== 'rejected' ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => {
-                              rejectRegistration(u.id);
-                              showToast(
-                                isHi
-                                  ? `${u.fullName} का आवेदन अस्वीकृत किया गया।`
-                                  : `${u.fullName}'s application was rejected.`,
-                              );
-                            }}
-                          >
-                            {isHi ? 'अस्वीकार करें' : 'Reject'}
-                          </Button>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : null}
-
       {/* ARTICLE APPROVAL REQUESTS */}
       {!activeReviewArticle && activeTab === 'approvals' ? (
         <div className="space-y-4">
-          <div>
-            <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-              {isHi ? 'लेख प्रकाशन अनुमोदन अनुरोध' : 'Article Approval Requests'}
-            </h2>
-            <p className="text-xs text-[#595959]">
-              {isHi
-                ? 'रिपोर्टरों द्वारा भेजी गई एवं संपादकों द्वारा आगे भेजी गई सभी लंबित खबरें। सुपर एडमिन सीधे समीक्षा, संपादन और प्रकाशन कर सकता है।'
-                : 'Stories submitted by Reporters or forwarded by Editors. Super Admin can review, edit, reject, or approve & publish directly.'}
-            </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="hindi-headline text-xl font-bold text-[#252525]">
+                {isHi ? 'लेख प्रकाशन अनुमोदन अनुरोध' : 'Article Approval Requests'}
+              </h2>
+              <p className="text-xs text-[#595959]">
+                {isHi
+                  ? 'रिपोर्टरों द्वारा भेजी गई एवं संपादकों द्वारा आगे भेजी गई सभी लंबित खबरें। सुपर एडमिन सीधे समीक्षा, संपादन और प्रकाशन कर सकता है।'
+                  : 'Stories submitted by Reporters or forwarded by Editors. Super Admin can review, edit, reject, or approve & publish directly.'}
+              </p>
+            </div>
+            <div className="relative w-full sm:w-80">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6B6B6B]" />
+              <input
+                type="search"
+                value={articleSearchQuery}
+                onChange={(e) => setArticleSearchQuery(e.target.value)}
+                placeholder={isHi ? 'शीर्षक, रिपोर्टर, श्रेणी या स्थिति खोजें...' : 'Search headline, reporter, category...'}
+                className="w-full rounded-md border border-[#D0CCC2] bg-white py-2 pr-8 pl-9 text-xs text-[#252525] focus:border-[#C62828] focus:outline-none"
+              />
+              {articleSearchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setArticleSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#6B6B6B] hover:text-[#252525] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
           </div>
 
-          {approvalQueue.length === 0 ? (
+          {filteredApprovalQueue.length === 0 ? (
             <div className="rounded-md border border-[#E5E2DA] bg-white p-10 text-center text-sm text-[#6B6B6B]">
-              {isHi
-                ? 'अंतिम स्वीकृति के लिए कोई लेख लंबित नहीं है।'
-                : 'No articles pending final approval.'}
+              {articleSearchQuery
+                ? isHi
+                  ? 'खोज से मेल खाने वाला कोई लेख नहीं मिला।'
+                  : 'No approval requests match your search.'
+                : isHi
+                  ? 'अंतिम स्वीकृति के लिए कोई लेख लंबित नहीं है।'
+                  : 'No articles pending final approval.'}
             </div>
           ) : (
             <div className="space-y-4">
-              {approvalQueue.map((art) => (
+              {filteredApprovalQueue.map((art) => (
                 <article
                   key={art.id}
                   className="rounded-md border border-[#E5E2DA] bg-white p-4 shadow-[0_1px_2px_rgba(37,37,37,0.04)] sm:p-5"
@@ -1195,9 +1208,31 @@ export function SuperAdminDashboard() {
       {/* PUBLISHED ARTICLES */}
       {!activeReviewArticle && activeTab === 'published' ? (
         <div className="space-y-4">
-          <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-            {isHi ? `प्रकाशित समाचार (${publishedArticles.length})` : `Published Articles (${publishedArticles.length})`}
-          </h2>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <h2 className="hindi-headline text-xl font-bold text-[#252525]">
+              {isHi ? `प्रकाशित समाचार (${filteredPublishedArticles.length})` : `Published Articles (${filteredPublishedArticles.length})`}
+            </h2>
+            <div className="relative w-full sm:w-80">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6B6B6B]" />
+              <input
+                type="search"
+                value={articleSearchQuery}
+                onChange={(e) => setArticleSearchQuery(e.target.value)}
+                placeholder={isHi ? 'शीर्षक, लेखक, श्रेणी या शहर खोजें...' : 'Search headline, author, category, city...'}
+                className="w-full rounded-md border border-[#D0CCC2] bg-white py-2 pr-8 pl-9 text-xs text-[#252525] focus:border-[#C62828] focus:outline-none"
+              />
+              {articleSearchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setArticleSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#6B6B6B] hover:text-[#252525] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
+          </div>
           <div className="overflow-x-auto rounded-md border border-[#E5E2DA] bg-white">
             <table className="w-full min-w-[680px] border-collapse text-left text-xs">
               <thead className="border-b border-[#E5E2DA] bg-[#FAFAF8]">
@@ -1211,42 +1246,56 @@ export function SuperAdminDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E5E2DA]">
-                {publishedArticles.map((art) => (
-                  <tr key={art.id}>
-                    <td className="px-4 py-3 font-semibold text-[#252525]">{art.headline}</td>
-                    <td className="px-4 py-3">{getCategoryLabel(art.categoryId)}</td>
-                    <td className="px-4 py-3">{art.authorName}</td>
-                    <td className="px-4 py-3 font-[Inter,sans-serif]">{art.publishedAt ?? art.updatedAt}</td>
-                    <td className="px-4 py-3">
-                      <WorkflowStatusBadge status={art.status} language={language} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setPreviewArticle(art)}
-                        >
-                          {isHi ? 'पूर्वावलोकन' : 'Preview'}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            superAdminUnpublishArticle(art.id);
-                            showToast(
-                              isHi
-                                ? `"${art.headline}" को पब्लिक वेबसाइट से हटाया गया।`
-                                : `"${art.headline}" has been unpublished.`,
-                            );
-                          }}
-                        >
-                          {isHi ? 'अप्रकाशित करें' : 'Unpublish'}
-                        </Button>
-                      </div>
+                {filteredPublishedArticles.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center text-sm text-[#6B6B6B]">
+                      {articleSearchQuery
+                        ? isHi
+                          ? 'खोज से मेल खाने वाला कोई प्रकाशित लेख नहीं मिला।'
+                          : 'No published articles match your search.'
+                        : isHi
+                          ? 'अभी कोई प्रकाशित लेख उपलब्ध नहीं है।'
+                          : 'No published articles yet.'}
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  filteredPublishedArticles.map((art) => (
+                    <tr key={art.id}>
+                      <td className="px-4 py-3 font-semibold text-[#252525]">{art.headline}</td>
+                      <td className="px-4 py-3">{getCategoryLabel(art.categoryId)}</td>
+                      <td className="px-4 py-3">{art.authorName}</td>
+                      <td className="px-4 py-3 font-[Inter,sans-serif]">{art.publishedAt ?? art.updatedAt}</td>
+                      <td className="px-4 py-3">
+                        <WorkflowStatusBadge status={art.status} language={language} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setPreviewArticle(art)}
+                          >
+                            {isHi ? 'पूर्वावलोकन' : 'Preview'}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              superAdminUnpublishArticle(art.id);
+                              showToast(
+                                isHi
+                                  ? `"${art.headline}" को पब्लिक वेबसाइट से हटाया गया।`
+                                  : `"${art.headline}" has been unpublished.`,
+                              );
+                            }}
+                          >
+                            {isHi ? 'अप्रकाशित करें' : 'Unpublish'}
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -1256,79 +1305,229 @@ export function SuperAdminDashboard() {
       {/* MANAGE EDITORS / REPORTERS */}
       {!activeReviewArticle && (activeTab === 'editors' || activeTab === 'reporters') ? (
         <div className="space-y-4">
-          <h2 className="hindi-headline text-xl font-bold text-[#252525]">
-            {activeTab === 'editors'
-              ? isHi
-                ? 'संपादक प्रबंधन'
-                : 'Manage Editors'
-              : isHi
-                ? 'रिपोर्टर प्रबंधन'
-                : 'Manage Reporters'}
-          </h2>
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <h2 className="hindi-headline text-xl font-bold text-[#252525]">
+                {activeTab === 'editors'
+                  ? isHi
+                    ? 'संपादक प्रबंधन'
+                    : 'Manage Editors'
+                  : isHi
+                    ? 'रिपोर्टर प्रबंधन'
+                    : 'Manage Reporters'}
+              </h2>
+              <p className="text-xs text-[#595959]">
+                {activeTab === 'editors'
+                  ? isHi
+                    ? 'सभी संपादक, नए पंजीकरण अनुरोध और निलंबित खाते प्रबंधित करें।'
+                    : 'Search editors, review pending registration requests, and manage suspended accounts.'
+                  : isHi
+                    ? 'सभी रिपोर्टर, नए पंजीकरण अनुरोध और निलंबित खाते प्रबंधित करें।'
+                    : 'Search reporters, review pending registration requests, and manage suspended accounts.'}
+              </p>
+            </div>
+
+            {/* Dynamic Multi-Field Search Bar */}
+            <div className="relative w-full md:w-80">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6B6B6B]" />
+              <input
+                type="search"
+                value={staffSearchQuery}
+                onChange={(e) => setStaffSearchQuery(e.target.value)}
+                placeholder={
+                  isHi
+                    ? 'नाम, ईमेल, फ़ोन, शहर, स्थिति से खोजें...'
+                    : 'Search by name, email, phone, city, status...'
+                }
+                className="w-full rounded-md border border-[#D0CCC2] bg-white py-2 pr-8 pl-9 text-xs text-[#252525] focus:border-[#C62828] focus:outline-none"
+              />
+              {staffSearchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setStaffSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#6B6B6B] hover:text-[#252525] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Toggle Pills: All | Requests | Approved | Suspended */}
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                {
+                  id: 'all',
+                  label: isHi ? 'सभी' : 'All',
+                  count: staffCounts.all,
+                },
+                {
+                  id: 'pending',
+                  label: isHi ? 'अनुरोध (लंबित)' : 'Requests',
+                  count: staffCounts.pending,
+                },
+                {
+                  id: 'approved',
+                  label: isHi ? 'स्वीकृत / सक्रिय' : 'Approved',
+                  count: staffCounts.approved,
+                },
+                {
+                  id: 'rejected',
+                  label: isHi ? 'सस्पेंडेड / अस्वीकृत' : 'Suspended',
+                  count: staffCounts.rejected,
+                },
+              ] as const
+            ).map((pill) => {
+              const isSelected = staffFilter === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setStaffFilter(pill.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'border-[#C62828] bg-[#C62828] text-white'
+                      : 'border-[#D0CCC2] bg-white text-[#252525] hover:border-[#C62828] hover:text-[#C62828]'
+                  }`}
+                >
+                  <span>{pill.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 font-[Inter,sans-serif] text-[11px] ${
+                      isSelected ? 'bg-white/20 text-white' : 'bg-[#F3F1EC] text-[#4A4A4A]'
+                    }`}
+                  >
+                    {pill.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="overflow-x-auto rounded-md border border-[#E5E2DA] bg-white">
-            <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[760px] border-collapse text-left text-xs">
               <thead className="border-b border-[#E5E2DA] bg-[#FAFAF8]">
                 <tr>
                   <th className="px-4 py-3 font-bold">{isHi ? 'नाम' : 'Name'}</th>
                   <th className="px-4 py-3 font-bold">{isHi ? 'ईमेल' : 'Email'}</th>
                   <th className="px-4 py-3 font-bold">{isHi ? 'फ़ोन' : 'Phone'}</th>
                   <th className="px-4 py-3 font-bold">{isHi ? 'स्थान' : 'Location'}</th>
+                  <th className="px-4 py-3 font-bold">{isHi ? 'तिथि' : 'Registered'}</th>
                   <th className="px-4 py-3 font-bold">{isHi ? 'स्थिति' : 'Status'}</th>
                   <th className="px-4 py-3 font-bold">{isHi ? 'कार्रवाई' : 'Actions'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E5E2DA]">
-                {(activeTab === 'editors' ? editorRequests : reporterRequests).map((u) => (
-                  <tr key={u.id}>
-                    <td className="px-4 py-3 font-semibold text-[#252525]">{u.fullName}</td>
-                    <td className="px-4 py-3 font-[Inter,sans-serif]">{u.email}</td>
-                    <td className="px-4 py-3 font-[Inter,sans-serif]">{u.phone}</td>
-                    <td className="px-4 py-3">
-                      {u.city || u.state ? `${u.city ?? ''}${u.city && u.state ? ', ' : ''}${u.state ?? ''}` : '—'}
-                    </td>
-                    <td className="px-4 py-3">
-                      <AccountStatusBadge status={u.status} language={language} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="outline" onClick={() => setViewUser(u)}>
-                          {isHi ? 'विवरण' : 'Details'}
-                        </Button>
-                        {u.status === 'approved' ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => {
-                              setUserAccountStatus(u.id, 'rejected');
-                              showToast(
-                                isHi
-                                  ? `${u.fullName} को निष्क्रिय किया गया।`
-                                  : `${u.fullName} has been suspended.`,
-                              );
-                            }}
-                          >
-                            {isHi ? 'निष्क्रिय करें' : 'Suspend'}
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            onClick={() => {
-                              setUserAccountStatus(u.id, 'approved');
-                              showToast(
-                                isHi
-                                  ? `${u.fullName} को सक्रिय किया गया।`
-                                  : `${u.fullName} has been activated.`,
-                              );
-                            }}
-                          >
-                            {isHi ? 'सक्रिय करें' : 'Activate'}
-                          </Button>
-                        )}
-                      </div>
+                {filteredStaffList.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-8 text-center text-sm text-[#6B6B6B]">
+                      {staffSearchQuery
+                        ? isHi
+                          ? 'खोज से मेल खाने वाला कोई उपयोगकर्ता नहीं मिला।'
+                          : 'No matching users found.'
+                        : staffFilter === 'pending'
+                          ? isHi
+                            ? 'कोई लंबित पंजीकरण अनुरोध नहीं है।'
+                            : 'No pending registration requests.'
+                          : staffFilter === 'rejected'
+                            ? isHi
+                              ? 'कोई सस्पेंडेड या अस्वीकृत खाता नहीं है।'
+                              : 'No suspended or rejected accounts.'
+                            : isHi
+                              ? 'कोई खाता उपलब्ध नहीं है।'
+                              : 'No accounts found.'}
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  filteredStaffList.map((u) => (
+                    <tr key={u.id} className="hover:bg-[#FAFAF8]">
+                      <td className="px-4 py-3 font-semibold text-[#252525]">{u.fullName}</td>
+                      <td className="px-4 py-3 font-[Inter,sans-serif]">{u.email}</td>
+                      <td className="px-4 py-3 font-[Inter,sans-serif]">{u.phone}</td>
+                      <td className="px-4 py-3">
+                        {u.city || u.state
+                          ? `${u.city ?? ''}${u.city && u.state ? ', ' : ''}${u.state ?? ''}`
+                          : '—'}
+                      </td>
+                      <td className="px-4 py-3 font-[Inter,sans-serif] text-[#595959]">
+                        {u.registeredAt}
+                      </td>
+                      <td className="px-4 py-3">
+                        <AccountStatusBadge status={u.status} language={language} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-2">
+                          <Button size="sm" variant="outline" onClick={() => setViewUser(u)}>
+                            {isHi ? 'विवरण' : 'Details'}
+                          </Button>
+                          {u.status === 'pending' ? (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                onClick={() => {
+                                  approveRegistration(u.id);
+                                  showToast(
+                                    isHi
+                                      ? `${u.fullName} को स्वीकृत किया गया।`
+                                      : `${u.fullName} has been approved.`,
+                                  );
+                                }}
+                              >
+                                {isHi ? 'स्वीकृत करें' : 'Approve'}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  rejectRegistration(u.id);
+                                  showToast(
+                                    isHi
+                                      ? `${u.fullName} का आवेदन अस्वीकृत किया गया।`
+                                      : `${u.fullName}'s application was rejected.`,
+                                  );
+                                }}
+                              >
+                                {isHi ? 'अस्वीकार करें' : 'Reject'}
+                              </Button>
+                            </>
+                          ) : u.status === 'approved' ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setUserAccountStatus(u.id, 'rejected');
+                                showToast(
+                                  isHi
+                                    ? `${u.fullName} को निष्क्रिय किया गया।`
+                                    : `${u.fullName} has been suspended.`,
+                                );
+                              }}
+                            >
+                              {isHi ? 'निष्क्रिय करें' : 'Suspend'}
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              onClick={() => {
+                                setUserAccountStatus(u.id, 'approved');
+                                showToast(
+                                  isHi
+                                    ? `${u.fullName} को सक्रिय किया गया।`
+                                    : `${u.fullName} has been activated.`,
+                                );
+                              }}
+                            >
+                              {isHi ? 'सक्रिय करें' : 'Activate'}
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
