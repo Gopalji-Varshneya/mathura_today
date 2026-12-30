@@ -1,13 +1,19 @@
 import {
+  AlertTriangle,
+  ArrowLeft,
   CheckCircle2,
   ClipboardCheck,
   Eye,
   FileCheck2,
+  FilePenLine,
+  FilePlus2,
   FileText,
   FolderKanban,
+  Inbox,
   LayoutDashboard,
   LogOut,
   Plus,
+  Save,
   ShieldCheck,
   Trash2,
   UserCheck,
@@ -16,6 +22,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { ArticleForm } from '../../components/dashboard/ArticleForm';
 import { ArticlePreviewModal } from '../../components/dashboard/ArticlePreviewModal';
 import { StatsGrid, type StatItem } from '../../components/dashboard/StatsGrid';
 import {
@@ -26,34 +33,44 @@ import {
   WorkspaceLayout,
   type WorkspaceNavItem,
 } from '../../components/dashboard/WorkspaceLayout';
+import { ArticleMediaBlock } from '../../components/ui/ArticleMediaBlock';
 import { Button } from '../../components/ui/Button';
 import { useLanguage } from '../../context/language-context';
 import { useNewsroom } from '../../context/newsroom-context';
-import type { NewsroomArticle, NewsroomUser } from '../../types/news';
+import type { NewsCategoryId, NewsroomArticle, NewsroomUser } from '../../types/news';
 
 type AdminTab =
   | 'overview'
-  | 'registrations'
+  | 'submissions'
   | 'approvals'
   | 'published'
+  | 'my-articles'
+  | 'create'
+  | 'registrations'
   | 'editors'
   | 'reporters'
   | 'categories';
 
 /**
  * Super Admin Workspace (/dashboard/super-admin).
- * Manages registration approvals, final article approvals & publishing, staff directory, and categories.
+ * Includes full Editorial capabilities (view/review/edit reporter submissions, request corrections,
+ * create articles, approve) plus final publishing, staff management, and category management.
  */
 export function SuperAdminDashboard() {
   const { language, pickText } = useLanguage();
   const isHi = language === 'hi';
   const {
+    currentUser,
     users,
     articles,
     categories,
     approveRegistration,
     rejectRegistration,
     setUserAccountStatus,
+    saveArticle,
+    editorUpdateArticle,
+    editorRequestCorrections,
+    editorApproveReview,
     superAdminApproveAndPublish,
     superAdminRejectArticle,
     superAdminUnpublishArticle,
@@ -64,6 +81,15 @@ export function SuperAdminDashboard() {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [regRoleTab, setRegRoleTab] = useState<'editor' | 'reporter'>('editor');
   const [previewArticle, setPreviewArticle] = useState<NewsroomArticle | null>(null);
+  const [reviewArticleId, setReviewArticleId] = useState<string | null>(null);
+  const [isEditingInline, setIsEditingInline] = useState(false);
+  const [editHeadline, setEditHeadline] = useState('');
+  const [editShortDesc, setEditShortDesc] = useState('');
+  const [editContent, setEditContent] = useState('');
+  const [editCategory, setEditCategory] = useState<NewsCategoryId>('uttar-pradesh');
+  const [feedbackText, setFeedbackText] = useState('');
+  const [feedbackError, setFeedbackError] = useState('');
+  const [createSubmitError, setCreateSubmitError] = useState('');
   const [viewUser, setViewUser] = useState<NewsroomUser | null>(null);
   const [rejectModalArticle, setRejectModalArticle] = useState<NewsroomArticle | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -83,18 +109,34 @@ export function SuperAdminDashboard() {
   );
   const editorRequests = users.filter((u) => u.role === 'editor');
   const reporterRequests = users.filter((u) => u.role === 'reporter');
-  const approvalQueue = articles.filter(
-    (a) => a.status === 'Pending Super Admin Approval' || a.status === 'Editor Approved',
+  const reporterSubmissions = articles.filter(
+    (a) => a.authorRole === 'reporter' && a.status !== 'Draft',
+  );
+  const newSubmissions = reporterSubmissions.filter(
+    (a) => a.status === 'Submitted to Editor' || a.status === 'Under Editorial Review',
+  );
+  const approvalQueue = articles.filter((a) =>
+    [
+      'Submitted to Editor',
+      'Under Editorial Review',
+      'Editor Approved',
+      'Pending Super Admin Approval',
+    ].includes(a.status),
   );
   const publishedArticles = articles.filter((a) => a.status === 'Published');
+  const myArticles = articles.filter((a) => a.authorId === currentUser?.id);
+
+  const activeReviewArticle = reviewArticleId
+    ? articles.find((a) => a.id === reviewArticleId) ?? null
+    : null;
 
   const navItems: WorkspaceNavItem[] = [
     { id: 'overview', label: isHi ? 'सारांश' : 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
     {
-      id: 'registrations',
-      label: isHi ? 'पंजीकरण अनुरोध' : 'Registration Requests',
-      icon: <UserCheck className="h-4 w-4" />,
-      badgeCount: pendingRegistrations.length,
+      id: 'submissions',
+      label: isHi ? 'रिपोर्टर प्रस्तुतियां' : 'Reporter Submissions',
+      icon: <Inbox className="h-4 w-4" />,
+      badgeCount: newSubmissions.length,
     },
     {
       id: 'approvals',
@@ -103,6 +145,14 @@ export function SuperAdminDashboard() {
       badgeCount: approvalQueue.length,
     },
     { id: 'published', label: isHi ? 'प्रकाशित लेख' : 'Published Articles', icon: <FileCheck2 className="h-4 w-4" /> },
+    { id: 'my-articles', label: isHi ? 'मेरे लेख' : 'My Articles', icon: <FileText className="h-4 w-4" /> },
+    { id: 'create', label: isHi ? 'नया लेख लिखें' : 'Create New Article', icon: <FilePlus2 className="h-4 w-4" /> },
+    {
+      id: 'registrations',
+      label: isHi ? 'पंजीकरण अनुरोध' : 'Registration Requests',
+      icon: <UserCheck className="h-4 w-4" />,
+      badgeCount: pendingRegistrations.length,
+    },
     { id: 'editors', label: isHi ? 'संपादक प्रबंधन' : 'Manage Editors', icon: <Users className="h-4 w-4" /> },
     { id: 'reporters', label: isHi ? 'रिपोर्टर प्रबंधन' : 'Manage Reporters', icon: <Users className="h-4 w-4" /> },
     { id: 'categories', label: isHi ? 'समाचार श्रेणियां' : 'News Categories', icon: <FolderKanban className="h-4 w-4" /> },
@@ -141,7 +191,77 @@ export function SuperAdminDashboard() {
     return found ? pickText(found.label) : categoryId;
   };
 
-  const handleConfirmRejectArticle = (e: FormEvent) => {
+  const openDetailedReview = (art: NewsroomArticle) => {
+    setReviewArticleId(art.id);
+    setEditHeadline(art.headline);
+    setEditShortDesc(art.shortDescription);
+    setEditContent(art.content);
+    setEditCategory(art.categoryId);
+    setIsEditingInline(false);
+    setFeedbackText(art.editorFeedback ?? art.rejectionReason ?? '');
+    setFeedbackError('');
+  };
+
+  const handleSaveInlineChanges = async () => {
+    if (!activeReviewArticle) return;
+    try {
+      await editorUpdateArticle(
+        activeReviewArticle.id,
+        {
+          headline: editHeadline,
+          shortDescription: editShortDesc,
+          content: editContent,
+          categoryId: editCategory,
+        },
+        activeReviewArticle.status,
+      );
+      setIsEditingInline(false);
+      setFeedbackError('');
+      showToast(isHi ? 'लेख में किए गए बदलाव सुरक्षित कर दिए गए हैं।' : 'Article changes have been saved.');
+    } catch (error) {
+      setFeedbackError(error instanceof Error ? error.message : 'Failed to save changes.');
+    }
+  };
+
+  const handleRequestCorrections = async () => {
+    if (!activeReviewArticle) return;
+    if (feedbackText.trim().length < 8) {
+      setFeedbackError(
+        isHi
+          ? 'सुधार का अनुरोध भेजने के लिए कम से कम 8 अक्षरों का फीडबैक लिखना अनिवार्य है।'
+          : 'Feedback must be at least 8 characters to request corrections.',
+      );
+      return;
+    }
+    try {
+      await editorRequestCorrections(activeReviewArticle.id, feedbackText);
+      setFeedbackError('');
+      showToast(isHi ? 'रिपोर्टर को सुधार का अनुरोध भेज दिया गया है।' : 'Correction request sent to the reporter.');
+    } catch (error) {
+      setFeedbackError(error instanceof Error ? error.message : 'Failed to request corrections.');
+    }
+  };
+
+  const handleRejectFromReview = async () => {
+    if (!activeReviewArticle) return;
+    if (feedbackText.trim().length < 5) {
+      setFeedbackError(
+        isHi
+          ? 'लेख अस्वीकार करने से पहले ऊपर फीडबैक बॉक्स में कम से कम 5 अक्षरों का कारण लिखें।'
+          : 'Please write a clear rejection reason (at least 5 characters) in the feedback box above.',
+      );
+      return;
+    }
+    try {
+      await superAdminRejectArticle(activeReviewArticle.id, feedbackText);
+      setFeedbackError('');
+      showToast(isHi ? 'लेख अस्वीकार कर दिया गया है।' : 'Article has been rejected.');
+    } catch (error) {
+      setFeedbackError(error instanceof Error ? error.message : 'Failed to reject article.');
+    }
+  };
+
+  const handleConfirmRejectArticle = async (e: FormEvent) => {
     e.preventDefault();
     if (!rejectModalArticle) return;
     if (rejectReason.trim().length < 5) {
@@ -152,15 +272,19 @@ export function SuperAdminDashboard() {
       );
       return;
     }
-    superAdminRejectArticle(rejectModalArticle.id, rejectReason);
-    showToast(
-      isHi
-        ? `लेख "${rejectModalArticle.headline}" कारण सहित अस्वीकार किया गया।`
-        : `Article "${rejectModalArticle.headline}" was rejected with a reason.`,
-    );
-    setRejectModalArticle(null);
-    setRejectReason('');
-    setRejectError('');
+    try {
+      await superAdminRejectArticle(rejectModalArticle.id, rejectReason);
+      showToast(
+        isHi
+          ? `लेख "${rejectModalArticle.headline}" कारण सहित अस्वीकार किया गया।`
+          : `Article "${rejectModalArticle.headline}" was rejected with a reason.`,
+      );
+      setRejectModalArticle(null);
+      setRejectReason('');
+      setRejectError('');
+    } catch (error) {
+      setRejectError(error instanceof Error ? error.message : 'Failed to reject article.');
+    }
   };
 
   const handleAddCategory = async (e: FormEvent) => {
@@ -215,12 +339,15 @@ export function SuperAdminDashboard() {
       workspaceTitle={isHi ? 'सुपर एडमिन कार्यक्षेत्र' : 'Super Admin Workspace'}
       workspaceSubtitle={
         isHi
-          ? 'प्रकाशन अनुमोदन, यूज़र स्वीकृति एवं संपादकीय नियंत्रण'
-          : 'Publishing approvals, user onboarding & editorial control'
+          ? 'प्रकाशन अनुमोदन, यूज़र स्वीकृति एवं पूर्ण संपादकीय नियंत्रण'
+          : 'Publishing approvals, user onboarding & full editorial control'
       }
       navItems={navItems}
       activeTab={activeTab}
-      onSelectTab={(tab) => setActiveTab(tab as AdminTab)}
+      onSelectTab={(tab) => {
+        setActiveTab(tab as AdminTab);
+        setReviewArticleId(null);
+      }}
     >
       {actionToast ? (
         <div
@@ -238,8 +365,264 @@ export function SuperAdminDashboard() {
         </div>
       ) : null}
 
+      {/* DETAILED EDITORIAL REVIEW & EDIT VIEW */}
+      {activeReviewArticle ? (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setReviewArticleId(null)}
+              className="inline-flex items-center gap-1.5 rounded border border-[#D0CCC2] bg-white px-3 py-1.5 text-xs font-semibold text-[#252525] hover:border-[#C62828] hover:text-[#C62828] cursor-pointer"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>{isHi ? 'सूची पर वापस जाएं' : 'Back to List'}</span>
+            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded bg-[#C62828] px-2 py-0.5 text-[11px] font-bold text-white">
+                {getCategoryLabel(activeReviewArticle.categoryId)}
+              </span>
+              <WorkflowStatusBadge status={activeReviewArticle.status} language={language} />
+            </div>
+          </div>
+
+          <div className="rounded-md border border-[#E5E2DA] bg-white p-5 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E2DA] pb-3">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#595959]">
+                <span>
+                  <strong className="text-[#252525]">{isHi ? 'लेखक:' : 'Author:'}</strong>{' '}
+                  {activeReviewArticle.authorName} ({activeReviewArticle.city}, {activeReviewArticle.state})
+                </span>
+                <span>
+                  <strong className="text-[#252525]">{isHi ? 'संपादक:' : 'Assigned Editor:'}</strong>{' '}
+                  {activeReviewArticle.assignedEditorName ?? (isHi ? 'नियुक्त नहीं (संपादकीय डेस्क)' : 'Unassigned (Editorial Desk)')}
+                </span>
+                <span>
+                  <strong className="text-[#252525]">{isHi ? 'तिथि:' : 'Submitted:'}</strong>{' '}
+                  {activeReviewArticle.submittedAt ?? activeReviewArticle.updatedAt}
+                </span>
+              </div>
+              <Button
+                size="sm"
+                variant={isEditingInline ? 'secondary' : 'outline'}
+                onClick={() => setIsEditingInline((prev) => !prev)}
+              >
+                <FilePenLine className="h-3.5 w-3.5" />
+                {isEditingInline
+                  ? isHi
+                    ? 'पूर्वावलोकन देखें'
+                    : 'Preview View'
+                  : isHi
+                    ? 'लेख संपादित करें'
+                    : 'Edit Article'}
+              </Button>
+            </div>
+
+            {isEditingInline ? (
+              <div className="space-y-4">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#252525]">
+                    {isHi ? 'शीर्षक' : 'Headline'}
+                  </label>
+                  <input
+                    type="text"
+                    value={editHeadline}
+                    onChange={(e) => setEditHeadline(e.target.value)}
+                    className="w-full rounded border border-[#D0CCC2] px-3 py-2 text-sm focus:border-[#C62828] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#252525]">
+                    {isHi ? 'श्रेणी' : 'Category'}
+                  </label>
+                  <select
+                    value={editCategory}
+                    onChange={(e) => setEditCategory(e.target.value as NewsCategoryId)}
+                    className="w-full rounded border border-[#D0CCC2] px-3 py-2 text-sm focus:border-[#C62828] focus:outline-none"
+                  >
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {pickText(c.label)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#252525]">
+                    {isHi ? 'संक्षिप्त विवरण' : 'Short Description'}
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={editShortDesc}
+                    onChange={(e) => setEditShortDesc(e.target.value)}
+                    className="w-full rounded border border-[#D0CCC2] px-3 py-2 text-sm focus:border-[#C62828] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#252525]">
+                    {isHi ? 'पूर्ण सामग्री' : 'Article Content'}
+                  </label>
+                  <textarea
+                    rows={7}
+                    value={editContent}
+                    onChange={(e) => setEditContent(e.target.value)}
+                    className="w-full rounded border border-[#D0CCC2] px-3 py-2 text-sm focus:border-[#C62828] focus:outline-none"
+                  />
+                </div>
+                <Button size="md" variant="primary" onClick={handleSaveInlineChanges}>
+                  <Save className="h-4 w-4" />
+                  {isHi ? 'बदलाव सहेजें' : 'Save Changes'}
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <h2 className="hindi-headline text-2xl font-bold text-[#252525]">
+                  {activeReviewArticle.headline}
+                </h2>
+                <p className="text-sm font-medium text-[#4A4A4A]">
+                  {activeReviewArticle.shortDescription}
+                </p>
+                {activeReviewArticle.featuredImage ? (
+                  <img
+                    src={activeReviewArticle.featuredImage}
+                    alt={activeReviewArticle.headline}
+                    className="aspect-[16/9] max-h-80 w-full rounded border border-[#E5E2DA] object-cover"
+                  />
+                ) : null}
+                <div className="space-y-3 text-sm leading-relaxed text-[#252525]">
+                  {activeReviewArticle.content
+                    .split(/\n\s*\n/)
+                    .filter(Boolean)
+                    .map((p, i) => (
+                      <p key={i}>{p}</p>
+                    ))}
+                </div>
+                <ArticleMediaBlock
+                  title={activeReviewArticle.headline}
+                  additionalImages={activeReviewArticle.additionalImages}
+                  videoUrl={activeReviewArticle.videoUrl}
+                  sourceLinks={activeReviewArticle.sourceLinks}
+                />
+              </div>
+            )}
+
+            {/* Editorial & Publishing Controls */}
+            {activeReviewArticle.status !== 'Published' ? (
+              <div className="mt-6 border-t border-[#E5E2DA] pt-5">
+                <label
+                  htmlFor="sa-feedback-box"
+                  className="mb-1.5 block text-xs font-bold text-[#252525]"
+                >
+                  {isHi
+                    ? 'संपादकीय टिप्पणी / सुधार या अस्वीकृति कारण (सुधार/अस्वीकृति के लिए अनिवार्य)'
+                    : 'Editorial Feedback / Rejection Reason (Required for corrections or rejection)'}
+                </label>
+                <textarea
+                  id="sa-feedback-box"
+                  rows={3}
+                  value={feedbackText}
+                  onChange={(e) => {
+                    setFeedbackText(e.target.value);
+                    setFeedbackError('');
+                  }}
+                  placeholder={
+                    isHi
+                      ? 'यदि सुधार चाहिए या लेख अस्वीकार करना है तो यहाँ स्पष्ट संदेश लिखें...'
+                      : 'Write clear feedback if requesting corrections or rejecting this article...'
+                  }
+                  className="w-full rounded-md border border-[#D0CCC2] bg-[#FAFAF8] p-3 text-sm focus:border-[#C62828] focus:bg-white focus:outline-none"
+                />
+                {feedbackError ? (
+                  <p className="mt-1 text-xs font-medium text-[#C62828]">{feedbackError}</p>
+                ) : null}
+
+                <div className="mt-4 flex flex-wrap gap-2.5">
+                  {['Submitted to Editor', 'Under Editorial Review', 'Editor Approved', 'Pending Super Admin Approval'].includes(
+                    activeReviewArticle.status,
+                  ) ? (
+                    <Button size="sm" variant="outline" onClick={handleRequestCorrections}>
+                      <AlertTriangle className="h-3.5 w-3.5 text-amber-700" />
+                      {isHi ? 'सुधार मांगें' : 'Request Corrections'}
+                    </Button>
+                  ) : null}
+                  <Button size="sm" variant="secondary" onClick={handleRejectFromReview}>
+                    <XCircle className="h-3.5 w-3.5" />
+                    {isHi ? 'लेख अस्वीकार करें' : 'Reject Article'}
+                  </Button>
+                  {['Submitted to Editor', 'Under Editorial Review'].includes(
+                    activeReviewArticle.status,
+                  ) ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={async () => {
+                        try {
+                          await editorApproveReview(activeReviewArticle.id);
+                          setFeedbackError('');
+                          showToast(
+                            isHi
+                              ? 'संपादकीय समीक्षा स्वीकृत कर दी गई है।'
+                              : 'Editorial review marked as approved.',
+                          );
+                        } catch (error) {
+                          setFeedbackError(
+                            error instanceof Error ? error.message : 'Failed to approve review.',
+                          );
+                        }
+                      }}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
+                      {isHi ? 'संपादकीय स्वीकृति दें' : 'Approve Editorial Review'}
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={async () => {
+                      try {
+                        await superAdminApproveAndPublish(activeReviewArticle.id);
+                        setFeedbackError('');
+                        showToast(
+                          isHi
+                            ? `"${activeReviewArticle.headline}" स्वीकृत होकर पब्लिक वेबसाइट पर प्रकाशित हो गया!`
+                            : `"${activeReviewArticle.headline}" approved and published on Mathura Today!`,
+                        );
+                        setReviewArticleId(null);
+                      } catch (error) {
+                        setFeedbackError(
+                          error instanceof Error ? error.message : 'Failed to publish article.',
+                        );
+                      }
+                    }}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {isHi ? 'स्वीकृत कर प्रकाशित करें' : 'Approve & Publish'}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-6 flex justify-end border-t border-[#E5E2DA] pt-4">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={async () => {
+                    await superAdminUnpublishArticle(activeReviewArticle.id);
+                    showToast(
+                      isHi
+                        ? `"${activeReviewArticle.headline}" को पब्लिक वेबसाइट से हटाया गया।`
+                        : `"${activeReviewArticle.headline}" has been unpublished.`,
+                    );
+                  }}
+                >
+                  {isHi ? 'अप्रकाशित करें' : 'Unpublish'}
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
+
       {/* OVERVIEW */}
-      {activeTab === 'overview' ? (
+      {!activeReviewArticle && activeTab === 'overview' ? (
         <div className="space-y-6">
           <StatsGrid items={stats} />
 
@@ -276,9 +659,18 @@ export function SuperAdminDashboard() {
                       <p className="text-sm font-bold text-[#252525]">{art.headline}</p>
                       <p className="mt-1 text-xs text-[#595959]">
                         {isHi ? 'रिपोर्टर:' : 'Author:'} {art.authorName} ·{' '}
-                        {isHi ? 'संपादक:' : 'Editor:'} {art.assignedEditorName ?? '—'}
+                        {isHi ? 'श्रेणी:' : 'Category:'} {getCategoryLabel(art.categoryId)} ·{' '}
+                        {isHi ? 'संपादक:' : 'Editor:'} {art.assignedEditorName ?? (isHi ? 'नियुक्त नहीं' : 'Unassigned')}
                       </p>
                       <div className="mt-2.5 flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openDetailedReview(art)}
+                        >
+                          <FilePenLine className="h-3.5 w-3.5" />
+                          {isHi ? 'समीक्षा / संपादन' : 'Review / Edit'}
+                        </Button>
                         <Button
                           size="sm"
                           variant="outline"
@@ -388,8 +780,174 @@ export function SuperAdminDashboard() {
         </div>
       ) : null}
 
+      {/* REPORTER SUBMISSIONS */}
+      {!activeReviewArticle && activeTab === 'submissions' ? (
+        <div className="space-y-4">
+          <div>
+            <h2 className="hindi-headline text-xl font-bold text-[#252525]">
+              {isHi ? 'रिपोर्टर समाचार प्रस्तुतियां' : 'Reporter Submissions'}
+            </h2>
+            <p className="text-xs text-[#595959]">
+              {isHi
+                ? 'रिपोर्टरों द्वारा भेजी गई सभी खबरें। सुपर एडमिन किसी भी रिपोर्ट की समीक्षा, संपादन, सुधार अनुरोध या सीधे प्रकाशन कर सकता है।'
+                : 'All reports filed by Reporters. Super Admin can review, edit, request corrections, reject, or approve & publish directly.'}
+            </p>
+          </div>
+
+          {reporterSubmissions.length === 0 ? (
+            <div className="rounded-md border border-[#E5E2DA] bg-white p-8 text-center text-sm text-[#6B6B6B]">
+              {isHi ? 'अभी कोई रिपोर्टर प्रस्तुति उपलब्ध नहीं है।' : 'No reporter submissions available.'}
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-md border border-[#E5E2DA] bg-white">
+              <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+                <thead className="border-b border-[#E5E2DA] bg-[#FAFAF8]">
+                  <tr>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'शीर्षक' : 'Headline'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'रिपोर्टर' : 'Reporter'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'श्रेणी' : 'Category'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'संपादक' : 'Editor'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'तिथि' : 'Date'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'स्थिति' : 'Status'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'कार्रवाई' : 'Actions'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E5E2DA]">
+                  {reporterSubmissions.map((art) => (
+                    <tr key={art.id} className="hover:bg-[#FAFAF8]">
+                      <td className="px-4 py-3 font-semibold text-[#252525]">{art.headline}</td>
+                      <td className="px-4 py-3">{art.authorName}</td>
+                      <td className="px-4 py-3">{getCategoryLabel(art.categoryId)}</td>
+                      <td className="px-4 py-3">
+                        {art.assignedEditorName ?? (isHi ? 'नियुक्त नहीं' : 'Unassigned')}
+                      </td>
+                      <td className="px-4 py-3 font-[Inter,sans-serif]">
+                        {art.submittedAt ?? art.updatedAt}
+                      </td>
+                      <td className="px-4 py-3">
+                        <WorkflowStatusBadge status={art.status} language={language} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1.5">
+                          <Button size="sm" variant="outline" onClick={() => openDetailedReview(art)}>
+                            <FilePenLine className="h-3.5 w-3.5" />
+                            {isHi ? 'समीक्षा / संपादन' : 'Review / Edit'}
+                          </Button>
+                          {art.status !== 'Published' ? (
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              onClick={() => {
+                                superAdminApproveAndPublish(art.id);
+                                showToast(
+                                  isHi
+                                    ? `"${art.headline}" स्वीकृत होकर प्रकाशित हो गया!`
+                                    : `"${art.headline}" approved and published!`,
+                                );
+                              }}
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              {isHi ? 'स्वीकृत कर प्रकाशित करें' : 'Approve & Publish'}
+                            </Button>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {/* MY ARTICLES */}
+      {!activeReviewArticle && activeTab === 'my-articles' ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="hindi-headline text-xl font-bold text-[#252525]">
+              {isHi ? 'मेरे लेख' : 'My Articles'}
+            </h2>
+            <Button size="sm" onClick={() => setActiveTab('create')}>
+              <FilePlus2 className="h-4 w-4" />
+              {isHi ? 'नया लेख लिखें' : 'Create New Article'}
+            </Button>
+          </div>
+          {myArticles.length === 0 ? (
+            <div className="rounded-md border border-[#E5E2DA] bg-white p-8 text-center text-sm text-[#6B6B6B]">
+              {isHi ? 'आपने अभी तक कोई लेख नहीं लिखा है।' : 'You have not written any articles yet.'}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {myArticles.map((art) => (
+                <div
+                  key={art.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#E5E2DA] bg-white p-4"
+                >
+                  <div>
+                    <div className="mb-1 flex items-center gap-2">
+                      <span className="text-xs font-bold text-[#C62828]">
+                        {getCategoryLabel(art.categoryId)}
+                      </span>
+                      <WorkflowStatusBadge status={art.status} language={language} />
+                    </div>
+                    <h3 className="text-sm font-bold text-[#252525]">{art.headline}</h3>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={() => openDetailedReview(art)}>
+                      {isHi ? 'समीक्षा / संपादन' : 'Review / Edit'}
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setPreviewArticle(art)}>
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {/* CREATE NEW ARTICLE */}
+      {!activeReviewArticle && activeTab === 'create' ? (
+        <div className="space-y-4">
+          <h2 className="hindi-headline text-xl font-bold text-[#252525]">
+            {isHi ? 'नया समाचार लेख लिखें' : 'Create New Article'}
+          </h2>
+          <ArticleForm
+            secondaryActionLabel={isHi ? 'ड्राफ्ट सहेजें' : 'Save Draft'}
+            primaryActionLabel={isHi ? 'स्वीकृत कर प्रकाशित करें' : 'Approve & Publish'}
+            submitError={createSubmitError}
+            onSaveSecondary={async (payload) => {
+              setCreateSubmitError('');
+              const result = await saveArticle(payload, 'Draft');
+              if (!result.ok) {
+                setCreateSubmitError(result.message);
+                return;
+              }
+              showToast(isHi ? 'लेख ड्राफ्ट के रूप में सहेजा गया।' : 'Article saved as draft.');
+              setActiveTab('my-articles');
+            }}
+            onSavePrimary={async (payload) => {
+              setCreateSubmitError('');
+              const result = await saveArticle(payload, 'Published');
+              if (!result.ok) {
+                setCreateSubmitError(result.message);
+                return;
+              }
+              showToast(
+                isHi
+                  ? 'लेख स्वीकृत होकर पब्लिक वेबसाइट पर प्रकाशित हो गया!'
+                  : 'Article approved and published on Mathura Today!',
+              );
+              setActiveTab('published');
+            }}
+          />
+        </div>
+      ) : null}
+
       {/* REGISTRATION REQUESTS */}
-      {activeTab === 'registrations' ? (
+      {!activeReviewArticle && activeTab === 'registrations' ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -510,7 +1068,7 @@ export function SuperAdminDashboard() {
       ) : null}
 
       {/* ARTICLE APPROVAL REQUESTS */}
-      {activeTab === 'approvals' ? (
+      {!activeReviewArticle && activeTab === 'approvals' ? (
         <div className="space-y-4">
           <div>
             <h2 className="hindi-headline text-xl font-bold text-[#252525]">
@@ -518,8 +1076,8 @@ export function SuperAdminDashboard() {
             </h2>
             <p className="text-xs text-[#595959]">
               {isHi
-                ? 'संपादकों द्वारा आगे भेजे गए सभी लेख। केवल सुपर एडमिन अंतिम प्रकाशन कर सकता है।'
-                : 'Stories forwarded by Editors. Only the Super Admin can give final publishing approval.'}
+                ? 'रिपोर्टरों द्वारा भेजी गई एवं संपादकों द्वारा आगे भेजी गई सभी लंबित खबरें। सुपर एडमिन सीधे समीक्षा, संपादन और प्रकाशन कर सकता है।'
+                : 'Stories submitted by Reporters or forwarded by Editors. Super Admin can review, edit, reject, or approve & publish directly.'}
             </p>
           </div>
 
@@ -561,7 +1119,8 @@ export function SuperAdminDashboard() {
                             <strong>{isHi ? 'लेखक:' : 'Author:'}</strong> {art.authorName}
                           </span>
                           <span>
-                            <strong>{isHi ? 'संपादक:' : 'Editor:'}</strong> {art.assignedEditorName ?? '—'}
+                            <strong>{isHi ? 'संपादक:' : 'Editor:'}</strong>{' '}
+                            {art.assignedEditorName ?? (isHi ? 'नियुक्त नहीं' : 'Unassigned')}
                           </span>
                           <span>
                             <strong>{isHi ? 'प्रेषित:' : 'Submitted:'}</strong> {art.submittedAt ?? art.updatedAt}
@@ -581,6 +1140,14 @@ export function SuperAdminDashboard() {
                     </div>
 
                     <div className="flex shrink-0 flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openDetailedReview(art)}
+                      >
+                        <FilePenLine className="h-3.5 w-3.5" />
+                        {isHi ? 'समीक्षा / संपादन' : 'Review / Edit'}
+                      </Button>
                       <Button
                         size="sm"
                         variant="outline"
@@ -626,7 +1193,7 @@ export function SuperAdminDashboard() {
       ) : null}
 
       {/* PUBLISHED ARTICLES */}
-      {activeTab === 'published' ? (
+      {!activeReviewArticle && activeTab === 'published' ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
             {isHi ? `प्रकाशित समाचार (${publishedArticles.length})` : `Published Articles (${publishedArticles.length})`}
@@ -687,7 +1254,7 @@ export function SuperAdminDashboard() {
       ) : null}
 
       {/* MANAGE EDITORS / REPORTERS */}
-      {activeTab === 'editors' || activeTab === 'reporters' ? (
+      {!activeReviewArticle && (activeTab === 'editors' || activeTab === 'reporters') ? (
         <div className="space-y-4">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
             {activeTab === 'editors'
@@ -769,7 +1336,7 @@ export function SuperAdminDashboard() {
       ) : null}
 
       {/* NEWS CATEGORIES */}
-      {activeTab === 'categories' ? (
+      {!activeReviewArticle && activeTab === 'categories' ? (
         <div className="space-y-5">
           <h2 className="hindi-headline text-xl font-bold text-[#252525]">
             {isHi ? 'समाचार श्रेणियां' : 'News Categories'}

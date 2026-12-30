@@ -83,9 +83,10 @@ async function insert(data, user, status, slug, client) {
     `INSERT INTO articles
       (slug, headline, short_description, content, category_id, state, city, featured_image,
        additional_images, video_url, source_links, author_id, author_name, author_role,
-       assigned_editor_id, assigned_editor_name, status, submitted_at)
+       assigned_editor_id, assigned_editor_name, status, submitted_at, published_at)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,
-       CASE WHEN $17 <> 'Draft' THEN NOW() ELSE NULL END)
+       CASE WHEN $17 <> 'Draft' THEN NOW() ELSE NULL END,
+       CASE WHEN $17 = 'Published' THEN NOW() ELSE NULL END)
      RETURNING *`,
     [
       slug, data.headline, data.shortDescription, data.content, data.categoryId, data.state,

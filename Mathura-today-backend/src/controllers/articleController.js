@@ -51,7 +51,9 @@ const create = asyncHandler(async (req, res) => {
   const status = data.status || 'Draft';
   const allowedStatuses = req.user.role === 'reporter'
     ? ['Draft', 'Submitted to Editor']
-    : ['Draft', 'Pending Super Admin Approval'];
+    : req.user.role === 'editor'
+      ? ['Draft', 'Pending Super Admin Approval']
+      : ['Draft', 'Pending Super Admin Approval', 'Published'];
   if (!allowedStatuses.includes(status)) {
     throw new AppError(400, 'The requested initial article status is not allowed.', 'INVALID_INITIAL_STATUS');
   }
@@ -63,10 +65,19 @@ const create = asyncHandler(async (req, res) => {
         targetRole: 'editor',
         message: `${req.user.fullName} submitted "${created.headline}" for editorial review.`,
       });
+      await notificationModel.create(client, {
+        targetRole: 'super_admin',
+        message: `${req.user.fullName} submitted "${created.headline}" for review & approval.`,
+      });
     } else if (status === 'Pending Super Admin Approval') {
       await notificationModel.create(client, {
         targetRole: 'super_admin',
         message: `${req.user.fullName} sent "${created.headline}" for final approval.`,
+      });
+    } else if (status === 'Published') {
+      await notificationModel.create(client, {
+        targetRole: 'editor',
+        message: `Super Admin ${req.user.fullName} published "${created.headline}".`,
       });
     }
     return created;
@@ -88,13 +99,19 @@ const update = asyncHandler(async (req, res) => {
       if (!['Draft', 'Submitted to Editor'].includes(status)) {
         throw new AppError(400, 'Reporters can save drafts or submit articles for review.', 'INVALID_ARTICLE_STATUS');
       }
-    } else if (req.user.role === 'editor') {
-      if (existing.status === 'Published') {
+    } else if (req.user.role === 'editor' || req.user.role === 'super_admin') {
+      if (req.user.role === 'editor' && existing.status === 'Published') {
         throw new AppError(403, 'Published articles cannot be edited here.', 'ARTICLE_EDIT_FORBIDDEN');
       }
+      if (existing.status === 'Draft' && existing.author_id !== req.user.id) {
+        throw new AppError(403, 'Private drafts can only be edited by their author.', 'ARTICLE_EDIT_FORBIDDEN');
+      }
       status = req.validatedBody.status || existing.status;
-      if (!['Draft', 'Under Editorial Review', 'Pending Super Admin Approval'].includes(status)) {
-        throw new AppError(400, 'The requested editor status is not allowed.', 'INVALID_ARTICLE_STATUS');
+      const allowedStatuses = req.user.role === 'super_admin'
+        ? [existing.status, 'Draft', 'Under Editorial Review', 'Editor Approved', 'Pending Super Admin Approval', 'Published']
+        : [existing.status, 'Draft', 'Under Editorial Review', 'Pending Super Admin Approval'];
+      if (!allowedStatuses.includes(status)) {
+        throw new AppError(400, 'The requested article status is not allowed.', 'INVALID_ARTICLE_STATUS');
       }
     } else {
       throw new AppError(403, 'Use the moderation actions to manage articles.', 'ARTICLE_EDIT_FORBIDDEN');
@@ -108,13 +125,39 @@ const update = asyncHandler(async (req, res) => {
       changes.assignedEditorName = req.user.fullName;
     }
     if (status === 'Submitted to Editor' && existing.status !== status) changes.setSubmittedAt = true;
+    if (status === 'Published' && existing.status !== 'Published') {
+      changes.setPublishedAt = true;
+      changes.rejectionReason = null;
+    }
     const updated = await articleModel.update(existing.id, changes, client);
     if (status !== existing.status) {
-      const targetRole = status === 'Submitted to Editor' ? 'editor' : 'super_admin';
-      await notificationModel.create(client, {
-        targetRole,
-        message: `${req.user.fullName} sent "${updated.headline}" for ${status === 'Submitted to Editor' ? 'editorial review' : 'final approval'}.`,
-      });
+      if (status === 'Submitted to Editor') {
+        await notificationModel.create(client, {
+          targetRole: 'editor',
+          message: `${req.user.fullName} submitted "${updated.headline}" for editorial review.`,
+        });
+        await notificationModel.create(client, {
+          targetRole: 'super_admin',
+          message: `${req.user.fullName} submitted "${updated.headline}" for review & approval.`,
+        });
+      } else if (status === 'Published') {
+        await notificationModel.create(client, {
+          targetRole: 'editor',
+          message: `The Super Admin published "${updated.headline}".`,
+        });
+        if (existing.author_role === 'reporter') {
+          await notificationModel.create(client, {
+            targetRole: 'reporter',
+            targetUserId: existing.author_id,
+            message: `Your article "${updated.headline}" has been published.`,
+          });
+        }
+      } else {
+        await notificationModel.create(client, {
+          targetRole: 'super_admin',
+          message: `${req.user.fullName} sent "${updated.headline}" for final approval.`,
+        });
+      }
     }
     return updated;
   });
@@ -128,18 +171,22 @@ const action = asyncHandler(async (req, res) => {
     if (!existing) throw new AppError(404, 'Article not found.', 'ARTICLE_NOT_FOUND');
     const isEditor = req.user.role === 'editor';
     const isAdmin = req.user.role === 'super_admin';
+    const canModerateEditorial = isEditor || isAdmin;
+    const isNonForeignDraft = existing.status !== 'Draft' || existing.author_id === req.user.id;
+    const editorAttribution = isEditor
+      ? { assignedEditorId: req.user.id, assignedEditorName: req.user.fullName }
+      : {};
     let changes;
     let notice;
 
-    if (action === 'take_review' && isEditor && existing.status === 'Submitted to Editor') {
-      changes = { status: 'Under Editorial Review', assignedEditorId: req.user.id, assignedEditorName: req.user.fullName };
-    } else if (action === 'request_corrections' && isEditor &&
-      ['Submitted to Editor', 'Under Editorial Review'].includes(existing.status)) {
+    if (action === 'take_review' && canModerateEditorial && existing.status === 'Submitted to Editor') {
+      changes = { status: 'Under Editorial Review', ...editorAttribution };
+    } else if (action === 'request_corrections' && canModerateEditorial &&
+      ['Submitted to Editor', 'Under Editorial Review', 'Editor Approved', 'Pending Super Admin Approval'].includes(existing.status)) {
       if (!feedback || feedback.length < 8) throw new AppError(400, 'Feedback must contain at least 8 characters.', 'FEEDBACK_REQUIRED');
       changes = {
         status: 'Changes Requested',
-        assignedEditorId: req.user.id,
-        assignedEditorName: req.user.fullName,
+        ...editorAttribution,
         editorFeedback: feedback,
       };
       notice = { targetRole: 'reporter', targetUserId: existing.author_id, message: `Changes were requested for "${existing.headline}": ${feedback}` };
@@ -155,44 +202,46 @@ const action = asyncHandler(async (req, res) => {
         rejectionReason,
       };
       notice = { targetRole: 'reporter', targetUserId: existing.author_id, message: `Your article "${existing.headline}" was rejected by the editor.` };
-    } else if (action === 'approve_review' && isEditor &&
+    } else if (action === 'approve_review' && canModerateEditorial &&
       ['Submitted to Editor', 'Under Editorial Review'].includes(existing.status)) {
       changes = {
         status: 'Editor Approved',
-        assignedEditorId: req.user.id,
-        assignedEditorName: req.user.fullName,
+        ...editorAttribution,
         rejectionReason: null,
       };
-    } else if (action === 'forward' && isEditor &&
+    } else if (action === 'forward' && canModerateEditorial &&
       (['Submitted to Editor', 'Under Editorial Review', 'Editor Approved'].includes(existing.status) ||
         (existing.status === 'Draft' && existing.author_id === req.user.id))) {
       changes = {
         status: 'Pending Super Admin Approval',
-        assignedEditorId: req.user.id,
-        assignedEditorName: req.user.fullName,
+        ...editorAttribution,
         rejectionReason: null,
       };
-      notice = { targetRole: 'super_admin', message: `Editor ${req.user.fullName} forwarded "${existing.headline}" for final approval.` };
-    } else if (action === 'publish' && isAdmin &&
-      ['Editor Approved', 'Pending Super Admin Approval'].includes(existing.status)) {
+      if (isEditor) {
+        notice = { targetRole: 'super_admin', message: `Editor ${req.user.fullName} forwarded "${existing.headline}" for final approval.` };
+      }
+    } else if (action === 'publish' && isAdmin && existing.status !== 'Published' && isNonForeignDraft) {
       changes = { status: 'Published', setPublishedAt: true, rejectionReason: null };
       notice = { targetRole: 'editor', message: `The Super Admin published "${existing.headline}".` };
-      await notificationModel.create(client, {
-        targetRole: 'reporter',
-        targetUserId: existing.author_id,
-        message: `Your article "${existing.headline}" has been published.`,
-      });
-    } else if (action === 'reject' && isAdmin &&
-      ['Editor Approved', 'Pending Super Admin Approval'].includes(existing.status)) {
+      if (existing.author_id !== req.user.id) {
+        await notificationModel.create(client, {
+          targetRole: existing.author_role === 'editor' ? 'editor' : 'reporter',
+          targetUserId: existing.author_id,
+          message: `Your article "${existing.headline}" has been published.`,
+        });
+      }
+    } else if (action === 'reject' && isAdmin && existing.status !== 'Published' && isNonForeignDraft) {
       const rejectionReason = reason || feedback;
       if (!rejectionReason || rejectionReason.length < 5) throw new AppError(400, 'A rejection reason of at least 5 characters is required.', 'REJECTION_REASON_REQUIRED');
       changes = { status: 'Super Admin Rejected', rejectionReason };
       notice = { targetRole: 'editor', message: `The Super Admin rejected "${existing.headline}": ${rejectionReason}` };
-      await notificationModel.create(client, {
-        targetRole: 'reporter',
-        targetUserId: existing.author_id,
-        message: `Your article "${existing.headline}" was rejected by the Super Admin: ${rejectionReason}`,
-      });
+      if (existing.author_id !== req.user.id) {
+        await notificationModel.create(client, {
+          targetRole: existing.author_role === 'editor' ? 'editor' : 'reporter',
+          targetUserId: existing.author_id,
+          message: `Your article "${existing.headline}" was rejected by the Super Admin: ${rejectionReason}`,
+        });
+      }
     } else if (action === 'unpublish' && isAdmin && existing.status === 'Published') {
       changes = { status: 'Pending Super Admin Approval', clearPublishedAt: true };
     } else {

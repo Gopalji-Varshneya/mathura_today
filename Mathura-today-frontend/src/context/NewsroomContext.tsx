@@ -271,7 +271,8 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
       body: JSON.stringify({ ...updates, status: nextStatus }),
     });
     if (state.currentUser) await refreshAuthenticatedData(state.currentUser);
-  }, [refreshAuthenticatedData, state.currentUser]);
+    await refreshPublicData();
+  }, [refreshAuthenticatedData, refreshPublicData, state.currentUser]);
 
   const editorRequestCorrections = useCallback(
     (articleId: string, feedback: string) =>

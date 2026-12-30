@@ -21,8 +21,8 @@ router.get('/:id', validateUuid('id'), (req, res, next) => {
   return authenticate(req, res, next);
 }, articleController.getById);
 
-router.post('/', authenticate, authorize('reporter', 'editor'), validate(articleSchema), articleController.create);
-router.patch('/:id', authenticate, authorize('reporter', 'editor'), validateUuid('id'), validate(articlePatchSchema), articleController.update);
+router.post('/', authenticate, authorize('reporter', 'editor', 'super_admin'), validate(articleSchema), articleController.create);
+router.patch('/:id', authenticate, authorize('reporter', 'editor', 'super_admin'), validateUuid('id'), validate(articlePatchSchema), articleController.update);
 router.post('/:id/actions', authenticate, authorize('editor', 'super_admin'), validateUuid('id'), validate(articleActionSchema), articleController.action);
 
 module.exports = router;
