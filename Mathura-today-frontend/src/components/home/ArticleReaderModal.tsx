@@ -55,17 +55,17 @@ export function ArticleReaderModal({ article, onClose }: ArticleReaderModalProps
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/65 p-4 sm:p-6"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/65 p-2 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="article-reader-title"
       onClick={onClose}
     >
       <article
-        className="my-4 w-full max-w-3xl overflow-hidden rounded-lg border border-[#E5E2DA] bg-white shadow-xl"
+        className="my-2 w-full max-w-3xl overflow-hidden rounded-lg border border-[#E5E2DA] bg-white shadow-xl sm:my-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#E5E2DA] bg-[#FAFAF8] px-4 py-3 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E2DA] bg-[#FAFAF8] px-3 py-2.5 sm:px-6 sm:py-3">
           <div className="flex items-center gap-2">
             <Badge variant="brand">{pickText(article.categoryLabel)}</Badge>
             {article.region ? (
@@ -132,10 +132,10 @@ export function ArticleReaderModal({ article, onClose }: ArticleReaderModalProps
           </div>
         ) : null}
 
-        <div className="p-4 sm:p-6">
+        <div className="p-3.5 sm:p-6">
           <h1
             id="article-reader-title"
-            className="hindi-headline text-2xl font-bold text-[#252525] sm:text-3xl"
+            className="hindi-headline text-xl font-bold text-[#252525] sm:text-3xl"
           >
             {title}
           </h1>

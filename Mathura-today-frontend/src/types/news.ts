@@ -70,6 +70,7 @@ export interface NewsArticle {
   imageUrl: string;
   imageCaption: BilingualText;
   additionalImages?: string[];
+  additionalImagesCount?: number;
   videoUrl?: string;
   sourceLinks?: string[];
   authorName: BilingualText;
@@ -143,6 +144,7 @@ export interface NewsroomArticle {
   city: string;
   featuredImage: string;
   additionalImages: string[];
+  additionalImagesCount?: number;
   videoUrl?: string;
   sourceLinks: string[];
   authorId: string;

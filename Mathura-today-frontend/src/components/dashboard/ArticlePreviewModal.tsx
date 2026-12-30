@@ -1,5 +1,5 @@
 import { Check, MapPin, Share2, User, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLanguage } from '../../context/language-context';
 import { useNewsroom } from '../../context/newsroom-context';
 import type { NewsroomArticle } from '../../types/news';
@@ -18,14 +18,28 @@ interface ArticlePreviewModalProps {
 export function ArticlePreviewModal({ article, onClose }: ArticlePreviewModalProps) {
   const { language, pickText } = useLanguage();
   const isHi = language === 'hi';
-  const { categories } = useNewsroom();
+  const { categories, articles, fetchArticleById } = useNewsroom();
   const [copied, setCopied] = useState(false);
 
-  if (!article) return null;
+  const liveArticle = article
+    ? articles.find((a) => a.id === article.id) ?? article
+    : null;
 
-  const category = categories.find((c) => c.id === article.categoryId);
-  const categoryLabel = category ? pickText(category.label) : article.categoryId;
-  const shareUrl = `${window.location.origin}/?article=${encodeURIComponent(article.id)}`;
+  useEffect(() => {
+    if (!liveArticle) return;
+    const needsHydration =
+      (liveArticle.additionalImagesCount ?? 0) > liveArticle.additionalImages.length ||
+      liveArticle.videoUrl === '__HAS_UPLOADED_VIDEO__';
+    if (needsHydration) {
+      void fetchArticleById(liveArticle.id);
+    }
+  }, [liveArticle, fetchArticleById]);
+
+  if (!liveArticle) return null;
+
+  const category = categories.find((c) => c.id === liveArticle.categoryId);
+  const categoryLabel = category ? pickText(category.label) : liveArticle.categoryId;
+  const shareUrl = `${window.location.origin}/?article=${encodeURIComponent(liveArticle.id)}`;
 
   const handleCopyShareLink = async () => {
     try {
@@ -54,10 +68,10 @@ export function ArticlePreviewModal({ article, onClose }: ArticlePreviewModalPro
             <span className="rounded bg-[#C62828] px-2 py-0.5 text-xs font-bold text-white">
               {categoryLabel}
             </span>
-            <WorkflowStatusBadge status={article.status} language={language} />
+            <WorkflowStatusBadge status={liveArticle.status} language={language} />
           </div>
           <div className="flex items-center gap-2">
-            {article.status === 'Published' ? (
+            {liveArticle.status === 'Published' ? (
               <button
                 type="button"
                 onClick={handleCopyShareLink}
@@ -83,53 +97,53 @@ export function ArticlePreviewModal({ article, onClose }: ArticlePreviewModalPro
             id="preview-article-title"
             className="hindi-headline text-xl font-bold text-[#252525] sm:text-2xl"
           >
-            {article.headline}
+            {liveArticle.headline}
           </h2>
-          <p className="text-sm font-medium text-[#4A4A4A]">{article.shortDescription}</p>
+          <p className="text-sm font-medium text-[#4A4A4A]">{liveArticle.shortDescription}</p>
 
           <div className="flex flex-wrap items-center gap-4 border-y border-[#E5E2DA] py-2.5 text-xs text-[#595959]">
             <span className="inline-flex items-center gap-1 font-semibold text-[#252525]">
               <User className="h-3.5 w-3.5 text-[#C62828]" />
-              {isHi ? 'रिपोर्टर:' : 'Reporter:'} {article.authorName}
+              {isHi ? 'रिपोर्टर:' : 'Reporter:'} {liveArticle.authorName}
             </span>
-            {article.assignedEditorName ? (
+            {liveArticle.assignedEditorName ? (
               <span>
-                {isHi ? 'संपादक:' : 'Editor:'} {article.assignedEditorName}
+                {isHi ? 'संपादक:' : 'Editor:'} {liveArticle.assignedEditorName}
               </span>
             ) : null}
             <span className="inline-flex items-center gap-1">
               <MapPin className="h-3.5 w-3.5 text-[#C62828]" />
-              {article.city}, {article.state}
+              {liveArticle.city}, {liveArticle.state}
             </span>
             <span>
-              {isHi ? 'अपडेट:' : 'Updated:'} {article.updatedAt}
+              {isHi ? 'अपडेट:' : 'Updated:'} {liveArticle.updatedAt}
             </span>
           </div>
 
-          {article.editorFeedback ? (
+          {liveArticle.editorFeedback ? (
             <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
-              <strong>{isHi ? 'संपादक फीडबैक:' : 'Editor Feedback:'}</strong> {article.editorFeedback}
+              <strong>{isHi ? 'संपादक फीडबैक:' : 'Editor Feedback:'}</strong> {liveArticle.editorFeedback}
             </div>
           ) : null}
 
-          {article.rejectionReason ? (
+          {liveArticle.rejectionReason ? (
             <div className="rounded-md border border-[#C62828]/40 bg-[#FDF1F1] p-3 text-xs text-[#C62828]">
-              <strong>{isHi ? 'अस्वीकृति कारण:' : 'Rejection Reason:'}</strong> {article.rejectionReason}
+              <strong>{isHi ? 'अस्वीकृति कारण:' : 'Rejection Reason:'}</strong> {liveArticle.rejectionReason}
             </div>
           ) : null}
 
-          {article.featuredImage ? (
+          {liveArticle.featuredImage ? (
             <div className="overflow-hidden rounded-md border border-[#E5E2DA] bg-[#F3F1EC]">
               <img
-                src={article.featuredImage}
-                alt={article.headline}
+                src={liveArticle.featuredImage}
+                alt={liveArticle.headline}
                 className="aspect-[16/9] w-full object-cover"
               />
             </div>
           ) : null}
 
           <div className="space-y-3 text-sm leading-relaxed text-[#252525] sm:text-base">
-            {article.content
+            {liveArticle.content
               .split(/\n\s*\n/)
               .filter(Boolean)
               .map((para, index) => (
@@ -138,10 +152,10 @@ export function ArticlePreviewModal({ article, onClose }: ArticlePreviewModalPro
           </div>
 
           <ArticleMediaBlock
-            title={article.headline}
-            additionalImages={article.additionalImages}
-            videoUrl={article.videoUrl}
-            sourceLinks={article.sourceLinks}
+            title={liveArticle.headline}
+            additionalImages={liveArticle.additionalImages}
+            videoUrl={liveArticle.videoUrl}
+            sourceLinks={liveArticle.sourceLinks}
           />
         </div>
       </div>

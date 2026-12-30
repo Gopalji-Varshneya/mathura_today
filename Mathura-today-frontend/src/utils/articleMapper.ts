@@ -32,6 +32,7 @@ export function toPublicNewsArticle(
     imageUrl: item.featuredImage || '/images/news-national.jpg',
     imageCaption: { hi: item.headline, en: item.headline },
     additionalImages: item.additionalImages,
+    additionalImagesCount: item.additionalImagesCount ?? item.additionalImages.length,
     videoUrl: item.videoUrl,
     sourceLinks: item.sourceLinks,
     authorName: { hi: item.authorName, en: item.authorName },

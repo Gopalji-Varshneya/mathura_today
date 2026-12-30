@@ -1,4 +1,4 @@
-import type { NewsroomUser } from '../types/news';
+import type { NewsCategory, NewsroomArticle, NewsroomUser } from '../types/news';
 
 // Vite exposes only variables that start with VITE_
 function normalizeApiBaseUrl(rawUrl?: string): string {
@@ -13,6 +13,7 @@ const API_BASE_URL = normalizeApiBaseUrl(
 
 const TOKEN_KEY = 'daily_bharat_api_token';
 const CACHED_USER_KEY = 'mathura_today_cached_user';
+const PUBLIC_CACHE_KEY = 'mathura_today_public_cache';
 
 export interface ApiErrorPayload {
   message?: string;
@@ -64,6 +65,41 @@ export function setCachedUser(user: NewsroomUser | null): void {
     }
   } else {
     window.localStorage.removeItem(CACHED_USER_KEY);
+  }
+}
+
+export function getCachedPublicData(): { categories: NewsCategory[]; articles: NewsroomArticle[] } | null {
+  try {
+    const raw = window.localStorage.getItem(PUBLIC_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { categories?: NewsCategory[]; articles?: NewsroomArticle[] };
+    if (!Array.isArray(parsed.categories) || !Array.isArray(parsed.articles)) return null;
+    return { categories: parsed.categories, articles: parsed.articles };
+  } catch {
+    return null;
+  }
+}
+
+export function setCachedPublicData(
+  categories: NewsCategory[],
+  articles: NewsroomArticle[],
+): void {
+  try {
+    const compactArticles = articles.slice(0, 40).map((art) => ({
+      ...art,
+      featuredImage:
+        art.featuredImage?.startsWith('data:') && art.featuredImage.length > 150_000
+          ? ''
+          : art.featuredImage,
+      additionalImages: [],
+      videoUrl: art.videoUrl?.startsWith('data:') ? undefined : art.videoUrl,
+    }));
+    window.localStorage.setItem(
+      PUBLIC_CACHE_KEY,
+      JSON.stringify({ categories, articles: compactArticles }),
+    );
+  } catch {
+    // Ignore storage quota errors for optional cache
   }
 }
 

@@ -50,13 +50,13 @@ export function Header({
   return (
     <header className="sticky top-0 z-30 border-b border-[#E5E2DA] bg-white shadow-[0_1px_3px_rgba(37,37,37,0.05)]">
       {/* Masthead Row */}
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:gap-3 sm:px-6 sm:py-4">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-4">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label={mobileMenuOpen ? t.closeMenuLabel : t.openMenuLabel}
-            className="inline-flex shrink-0 items-center justify-center rounded border border-[#E5E2DA] p-2 text-[#252525] hover:border-[#C62828] hover:text-[#C62828] lg:hidden cursor-pointer"
+            className="inline-flex shrink-0 items-center justify-center rounded border border-[#E5E2DA] p-1.5 text-[#252525] hover:border-[#C62828] hover:text-[#C62828] lg:hidden cursor-pointer sm:p-2"
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -71,7 +71,7 @@ export function Header({
                 <img
                   src="/images/mathura-today-logo.webp"
                   alt={t.brandName}
-                  className="h-9 w-auto shrink-0 object-contain sm:h-12"
+                  className="h-8 w-auto shrink-0 object-contain sm:h-12"
                 />
                 <span className="hidden rounded bg-[#FDF1F1] px-1.5 py-0.5 text-[10px] font-bold text-[#C62828] sm:inline-block">
                   {t.epaperBadge}
@@ -116,8 +116,9 @@ export function Header({
               to={ROLE_WORKSPACE_PATH[currentUser.role]}
               className="inline-flex items-center gap-1.5 rounded border border-[#C62828] bg-[#C62828] px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#9E1C1C] sm:px-3 sm:text-sm"
             >
-              <LayoutDashboard className="h-4 w-4" />
-              <span>{language === 'hi' ? 'मेरा डैशबोर्ड' : 'Workspace'}</span>
+              <LayoutDashboard className="h-4 w-4 shrink-0" />
+              <span className="sm:hidden">{language === 'hi' ? 'डैशबोर्ड' : 'Panel'}</span>
+              <span className="hidden sm:inline">{language === 'hi' ? 'मेरा डैशबोर्ड' : 'Workspace'}</span>
             </Link>
           ) : (
             <Link
@@ -215,11 +216,15 @@ export function Header({
               {t.contactUs}
             </Link>
             <Link
-              to="/login"
+              to={currentUser ? ROLE_WORKSPACE_PATH[currentUser.role] : '/login'}
               onClick={() => setMobileMenuOpen(false)}
               className="rounded bg-[#FDF1F1] px-2.5 py-1.5 font-semibold text-[#C62828]"
             >
-              {t.loginShort}
+              {currentUser
+                ? language === 'hi'
+                  ? 'मेरा डैशबोर्ड'
+                  : 'Workspace'
+                : t.loginShort}
             </Link>
           </div>
         </div>

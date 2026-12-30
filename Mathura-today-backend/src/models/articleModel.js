@@ -29,8 +29,23 @@ function ensureViewsSchema() {
   return schemaReadyPromise;
 }
 
-function toArticle(row) {
+function toArticle(row, options = {}) {
   if (!row) return null;
+  const mediaBaseUrl = options.mediaBaseUrl || '';
+  let featuredImage = row.featured_image;
+  if (featuredImage === '__STREAM_IMAGE__' && mediaBaseUrl) {
+    featuredImage = `${mediaBaseUrl}/api/articles/${row.id}/image`;
+  }
+  let videoUrl = row.video_url;
+  if (videoUrl === '__STREAM_VIDEO__' && mediaBaseUrl) {
+    videoUrl = `${mediaBaseUrl}/api/articles/${row.id}/video`;
+  }
+  const additionalImages = row.additional_images || [];
+  const additionalImagesCount =
+    row.additional_images_count !== undefined
+      ? Number(row.additional_images_count)
+      : additionalImages.length;
+
   return {
     id: row.id,
     slug: row.slug,
@@ -40,9 +55,10 @@ function toArticle(row) {
     categoryId: row.category_id,
     state: row.state,
     city: row.city,
-    featuredImage: row.featured_image,
-    additionalImages: row.additional_images || [],
-    ...(row.video_url ? { videoUrl: row.video_url } : {}),
+    featuredImage,
+    additionalImages,
+    additionalImagesCount,
+    ...(videoUrl ? { videoUrl } : {}),
     sourceLinks: row.source_links || [],
     authorId: row.author_id,
     authorName: row.author_name,
@@ -73,7 +89,7 @@ async function findById(id, client = { query }) {
   return result.rows[0] || null;
 }
 
-async function list({ user, status, categoryId, city, search, sort, period, limit = 50, offset = 0 }) {
+async function list({ user, status, categoryId, city, search, sort, period, mediaBaseUrl = '', limit = 50, offset = 0 }) {
   await ensureViewsSchema();
   const values = [];
   const conditions = [];
@@ -121,7 +137,26 @@ async function list({ user, status, categoryId, city, search, sort, period, limi
   }
 
   const result = await query(
-    `SELECT a.*,
+    `SELECT
+       a.id, a.slug, a.headline, a.short_description, a.content,
+       a.category_id, a.state, a.city,
+       CASE
+         WHEN a.status = 'Published' AND a.featured_image LIKE 'data:image/%' THEN '__STREAM_IMAGE__'
+         ELSE a.featured_image
+       END AS featured_image,
+       '{}'::text[] AS additional_images,
+       COALESCE(cardinality(a.additional_images), 0)::int AS additional_images_count,
+       CASE
+         WHEN a.status = 'Published' AND a.video_url LIKE 'data:video/%' THEN '__STREAM_VIDEO__'
+         WHEN a.video_url LIKE 'data:video/%' THEN '__HAS_UPLOADED_VIDEO__'
+         ELSE a.video_url
+       END AS video_url,
+       a.source_links, a.author_id, a.author_name, a.author_role,
+       a.assigned_editor_id, a.assigned_editor_name, a.status,
+       a.editor_feedback, a.rejection_reason,
+       a.views_count, a.show_in_video_bulletins, a.video_bulletin_order,
+       a.show_in_photo_gallery, a.photo_gallery_order,
+       a.created_at, a.updated_at, a.submitted_at, a.published_at,
        COALESCE(v.views_24h, 0)::int AS views_24h,
        COALESCE(v.views_week, 0)::int AS views_week,
        COALESCE(v.views_month, 0)::int AS views_month
@@ -140,7 +175,7 @@ async function list({ user, status, categoryId, city, search, sort, period, limi
      LIMIT $${limitParam} OFFSET $${offsetParam}`,
     values,
   );
-  return result.rows.map(toArticle);
+  return result.rows.map((row) => toArticle(row, { mediaBaseUrl }));
 }
 
 async function recordView(id) {

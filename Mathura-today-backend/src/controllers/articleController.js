@@ -23,6 +23,23 @@ function articleVisibility(article, user) {
   return false;
 }
 
+function getMediaBaseUrl(req) {
+  if (process.env.PUBLIC_API_URL) {
+    return process.env.PUBLIC_API_URL.replace(/\/+$/, '');
+  }
+  const host = req.get('host');
+  return host ? `${req.protocol}://${host}` : '';
+}
+
+function parseDataUri(dataUri) {
+  const match = typeof dataUri === 'string' && dataUri.match(/^data:([^;]+);base64,(.+)$/s);
+  if (!match) return null;
+  return {
+    mimeType: match[1],
+    buffer: Buffer.from(match[2], 'base64'),
+  };
+}
+
 const list = asyncHandler(async (req, res) => {
   const requestedLimit = Number.parseInt(req.query.limit, 10);
   const requestedOffset = Number.parseInt(req.query.offset, 10);
@@ -34,10 +51,61 @@ const list = asyncHandler(async (req, res) => {
     search: req.query.search,
     sort: req.query.sort,
     period: req.query.period,
+    mediaBaseUrl: getMediaBaseUrl(req),
     limit: Number.isInteger(requestedLimit) ? Math.max(1, Math.min(requestedLimit, 100)) : 50,
     offset: Number.isInteger(requestedOffset) ? Math.max(0, requestedOffset) : 0,
   });
   res.json({ articles });
+});
+
+const getFeaturedImage = asyncHandler(async (req, res) => {
+  const row = await articleModel.findById(req.params.id);
+  if (!row || row.status !== 'Published' || !row.featured_image) {
+    throw new AppError(404, 'Image not found.', 'IMAGE_NOT_FOUND');
+  }
+  const parsed = parseDataUri(row.featured_image);
+  res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.set('Cache-Control', 'public, max-age=604800');
+  if (!parsed) {
+    return res.redirect(302, row.featured_image);
+  }
+  res.set('Content-Type', parsed.mimeType);
+  res.set('Content-Length', String(parsed.buffer.length));
+  return res.end(parsed.buffer);
+});
+
+const getVideo = asyncHandler(async (req, res) => {
+  const row = await articleModel.findById(req.params.id);
+  if (!row || row.status !== 'Published' || !row.video_url) {
+    throw new AppError(404, 'Video not found.', 'VIDEO_NOT_FOUND');
+  }
+  const parsed = parseDataUri(row.video_url);
+  res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.set('Cache-Control', 'public, max-age=604800');
+  if (!parsed) {
+    return res.redirect(302, row.video_url);
+  }
+  const { buffer, mimeType } = parsed;
+  const total = buffer.length;
+  res.set('Accept-Ranges', 'bytes');
+  res.set('Content-Type', mimeType);
+
+  const range = req.get('range');
+  if (range) {
+    const match = range.match(/bytes=(\d*)-(\d*)/);
+    const start = match?.[1] ? Number.parseInt(match[1], 10) : 0;
+    const end = match?.[2] ? Math.min(Number.parseInt(match[2], 10), total - 1) : total - 1;
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start >= total || end < start) {
+      return res.status(416).set('Content-Range', `bytes */${total}`).end();
+    }
+    res.status(206);
+    res.set('Content-Range', `bytes ${start}-${end}/${total}`);
+    res.set('Content-Length', String(end - start + 1));
+    return res.end(buffer.subarray(start, end + 1));
+  }
+
+  res.set('Content-Length', String(total));
+  return res.end(buffer);
 });
 
 const trackView = asyncHandler(async (req, res) => {
@@ -130,6 +198,15 @@ const update = asyncHandler(async (req, res) => {
     const changes = { ...req.validatedBody, status };
     delete changes.status;
     changes.status = status;
+    if (typeof changes.featuredImage === 'string' && changes.featuredImage.endsWith(`/articles/${existing.id}/image`)) {
+      delete changes.featuredImage;
+    }
+    if (
+      typeof changes.videoUrl === 'string' &&
+      (changes.videoUrl === '__HAS_UPLOADED_VIDEO__' || changes.videoUrl.endsWith(`/articles/${existing.id}/video`))
+    ) {
+      delete changes.videoUrl;
+    }
     if (status !== 'Draft') {
       const mergedHeadline = (changes.headline ?? existing.headline ?? '').trim();
       const mergedShortDesc = (changes.shortDescription ?? existing.short_description ?? '').trim();
@@ -303,8 +380,13 @@ const updateShowcase = asyncHandler(async (req, res) => {
       'SHOWCASE_NOT_ELIGIBLE',
     );
   }
-  const articles = await articleModel.list({ user: req.user, limit: 100, offset: 0 });
+  const articles = await articleModel.list({
+    user: req.user,
+    mediaBaseUrl: getMediaBaseUrl(req),
+    limit: 100,
+    offset: 0,
+  });
   res.json({ articles });
 });
 
-module.exports = { list, getById, trackView, create, update, action, updateShowcase };
+module.exports = { list, getById, getFeaturedImage, getVideo, trackView, create, update, action, updateShowcase };

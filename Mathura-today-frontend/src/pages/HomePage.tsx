@@ -157,7 +157,7 @@ export function HomePage({
           imageUrl: a.imageUrl,
           photographer: a.authorName,
           caption: a.summary,
-          photoCount: 1 + (a.additionalImages?.length ?? 0),
+          photoCount: 1 + (a.additionalImagesCount ?? a.additionalImages?.length ?? 0),
         })),
     [allPublicArticles],
   );

@@ -17,6 +17,8 @@ router.get('/', (req, res, next) => {
   return authenticate(req, res, next);
 }, articleController.list);
 
+router.get('/:id/image', validateUuid('id'), articleController.getFeaturedImage);
+router.get('/:id/video', validateUuid('id'), articleController.getVideo);
 router.get('/:id', validateUuid('id'), (req, res, next) => {
   if (!req.get('authorization')) return next();
   return authenticate(req, res, next);

@@ -24,7 +24,13 @@ export function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { articles: workflowArticles, categories, isPublicLoading, trackArticleView } = useNewsroom();
+  const {
+    articles: workflowArticles,
+    categories,
+    isPublicLoading,
+    trackArticleView,
+    fetchArticleById,
+  } = useNewsroom();
   const [fetchedSharedArticle, setFetchedSharedArticle] = useState<NewsroomArticle | null>(null);
   const lastTrackedArticleRef = useRef<string | null>(null);
 
@@ -54,7 +60,16 @@ export function App() {
   }, [articleIdFromUrl, workflowArticles]);
 
   useEffect(() => {
-    if (!articleIdFromUrl || matchedLoadedArticle || isPublicLoading) return;
+    if (!articleIdFromUrl || isPublicLoading) return;
+    if (matchedLoadedArticle) {
+      const needsAdditional =
+        (matchedLoadedArticle.additionalImagesCount ?? 0) >
+        matchedLoadedArticle.additionalImages.length;
+      if (needsAdditional) {
+        void fetchArticleById(matchedLoadedArticle.id);
+      }
+      return;
+    }
     let cancelled = false;
     apiRequest<{ article: NewsroomArticle }>(
       `/articles/${encodeURIComponent(articleIdFromUrl)}`,
@@ -70,7 +85,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [articleIdFromUrl, matchedLoadedArticle, isPublicLoading]);
+  }, [articleIdFromUrl, matchedLoadedArticle, isPublicLoading, fetchArticleById]);
 
   const selectedArticle: NewsArticle | null = useMemo(() => {
     if (!articleIdFromUrl) return null;

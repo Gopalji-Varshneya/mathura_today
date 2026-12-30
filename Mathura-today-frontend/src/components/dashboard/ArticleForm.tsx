@@ -82,7 +82,10 @@ export function ArticleForm({
   });
 
   const watchedVideoUrl = watch('videoUrl') ?? '';
-  const hasUploadedVideoData = watchedVideoUrl.startsWith('data:video/');
+  const hasUploadedVideoData =
+    watchedVideoUrl.startsWith('data:video/') ||
+    watchedVideoUrl === '__HAS_UPLOADED_VIDEO__' ||
+    /\/api\/articles\/[^/]+\/video/i.test(watchedVideoUrl);
 
   const inputClass = (hasError: boolean) =>
     `w-full rounded-md border bg-white px-3.5 py-2 text-sm text-[#252525] placeholder:text-[#7A7A7A] focus:outline-none ${

@@ -64,6 +64,7 @@ export function EditorDashboard() {
     editorRejectArticle,
     editorApproveReview,
     editorForwardToSuperAdmin,
+    fetchArticleById,
   } = useNewsroom();
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -165,6 +166,9 @@ export function EditorDashboard() {
     setIsEditingInline(false);
     setFeedbackText(art.editorFeedback ?? '');
     setFeedbackError('');
+    if ((art.additionalImagesCount ?? 0) > art.additionalImages.length || art.videoUrl === '__HAS_UPLOADED_VIDEO__') {
+      void fetchArticleById(art.id);
+    }
     if (art.status === 'Submitted to Editor') {
       editorUpdateArticle(art.id, {}, 'Under Editorial Review');
     }

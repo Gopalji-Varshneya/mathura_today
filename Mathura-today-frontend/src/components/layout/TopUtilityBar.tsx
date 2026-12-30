@@ -26,16 +26,16 @@ export function TopUtilityBar({ selectedEdition, onEditionChange }: TopUtilityBa
   const formattedDate = formatUtilityDate(language);
 
   return (
-    <div className="border-b border-[#E5E2DA] bg-[#F3F1EC] text-xs text-[#4A4A4A]">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-1.5 sm:px-6">
-        <div className="flex flex-wrap items-center gap-3 sm:gap-5">
+    <div className="border-b border-[#E5E2DA] bg-[#F3F1EC] text-[11px] text-[#4A4A4A] sm:text-xs">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-1.5 sm:px-6">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-5">
           <span className="inline-flex items-center gap-1.5 font-medium text-[#252525]">
-            <Calendar className="h-3.5 w-3.5 text-[#C62828]" />
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-[#C62828]" />
             <span>{formattedDate}</span>
           </span>
 
           <div className="flex items-center gap-1.5">
-            <MapPin className="h-3.5 w-3.5 text-[#C62828]" />
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#C62828]" />
             <label htmlFor="edition-select" className="sr-only">
               {t.selectEditionLabel}
             </label>
@@ -43,7 +43,7 @@ export function TopUtilityBar({ selectedEdition, onEditionChange }: TopUtilityBa
               id="edition-select"
               value={selectedEdition}
               onChange={(e) => onEditionChange(e.target.value as EditionId)}
-              className="rounded border border-[#D0CCC2] bg-white px-2 py-0.5 text-xs font-semibold text-[#252525] focus:border-[#C62828] focus:outline-none cursor-pointer"
+              className="rounded border border-[#D0CCC2] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#252525] focus:border-[#C62828] focus:outline-none cursor-pointer sm:text-xs"
             >
               {EDITIONS.map((edition) => (
                 <option key={edition.id} value={edition.id}>
@@ -54,16 +54,16 @@ export function TopUtilityBar({ selectedEdition, onEditionChange }: TopUtilityBa
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
-          <Link to="/about" className="hidden hover:text-[#C62828] sm:inline-block">
+        <div className="hidden items-center gap-4 sm:flex">
+          <Link to="/about" className="hover:text-[#C62828]">
             {t.aboutUs}
           </Link>
-          <Link to="/contact" className="hidden hover:text-[#C62828] sm:inline-block">
+          <Link to="/contact" className="hover:text-[#C62828]">
             {t.contactUs}
           </Link>
           <Link
             to="/register/reporter"
-            className="hidden font-semibold text-[#252525] hover:text-[#C62828] sm:inline-block"
+            className="font-semibold text-[#252525] hover:text-[#C62828]"
           >
             {t.reporterRegister}
           </Link>

@@ -56,7 +56,7 @@ const VALID_REPORTER_TABS: ReporterTab[] = [
 export function ReporterDashboard() {
   const { language } = useLanguage();
   const isHi = language === 'hi';
-  const { currentUser, articles, saveArticle } = useNewsroom();
+  const { currentUser, articles, saveArticle, fetchArticleById } = useNewsroom();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab') as ReporterTab | null;
@@ -140,10 +140,14 @@ export function ReporterDashboard() {
     },
   ];
 
-  const handleEditReport = (art: NewsroomArticle) => {
+  const handleEditReport = async (art: NewsroomArticle) => {
     setEditingArticle(art);
     setSubmitError('');
     setActiveTab('submit');
+    if ((art.additionalImagesCount ?? 0) > art.additionalImages.length || art.videoUrl === '__HAS_UPLOADED_VIDEO__') {
+      const full = await fetchArticleById(art.id);
+      if (full) setEditingArticle(full);
+    }
   };
 
   return (
@@ -273,7 +277,7 @@ export function ReporterDashboard() {
           </div>
 
           <ArticleForm
-            key={editingArticle?.id ?? 'new-report'}
+            key={`${editingArticle?.id ?? 'new-report'}:${editingArticle?.additionalImages.length ?? 0}:${editingArticle?.videoUrl === '__HAS_UPLOADED_VIDEO__' ? 'pending' : 'ready'}`}
             initialArticle={editingArticle}
             secondaryActionLabel={isHi ? 'ड्राफ्ट सहेजें' : 'Save as Draft'}
             primaryActionLabel={isHi ? 'संपादक को भेजें' : 'Submit to Editor'}

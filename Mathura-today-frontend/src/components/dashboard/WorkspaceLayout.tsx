@@ -332,7 +332,7 @@ export function WorkspaceLayout({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 p-3 sm:p-6">{children}</main>
       </div>
     </div>
   );

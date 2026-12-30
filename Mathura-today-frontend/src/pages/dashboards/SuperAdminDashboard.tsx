@@ -91,6 +91,7 @@ export function SuperAdminDashboard() {
     superAdminRejectArticle,
     superAdminUnpublishArticle,
     updateArticleShowcase,
+    fetchArticleById,
     addCategory,
     deleteCategory,
   } = useNewsroom();
@@ -248,6 +249,9 @@ export function SuperAdminDashboard() {
     setIsEditingInline(false);
     setFeedbackText(art.editorFeedback ?? art.rejectionReason ?? '');
     setFeedbackError('');
+    if ((art.additionalImagesCount ?? 0) > art.additionalImages.length || art.videoUrl === '__HAS_UPLOADED_VIDEO__') {
+      void fetchArticleById(art.id);
+    }
   };
 
   const handleSaveInlineChanges = async () => {

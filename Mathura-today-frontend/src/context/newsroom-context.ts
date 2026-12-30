@@ -81,6 +81,7 @@ export interface NewsroomContextValue {
   markNotificationsRead: (role: UserRole) => void;
   resetDemoData: () => Promise<void>;
   trackArticleView: (articleId: string) => Promise<void>;
+  fetchArticleById: (articleId: string) => Promise<NewsroomArticle | null>;
   updateArticleShowcase: (
     articleId: string,
     type: 'video' | 'photo',

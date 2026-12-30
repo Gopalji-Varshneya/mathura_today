@@ -40,8 +40,8 @@ export function NewsCard({ article, variant = 'grid', onSelect }: NewsCardProps)
             {article.isBreaking ? <Badge variant="breaking">{t.breakingTag}</Badge> : null}
           </div>
         </div>
-        <div className="p-4 sm:p-5">
-          <h1 className="hindi-headline text-2xl font-bold text-[#252525] group-hover:text-[#C62828] sm:text-[28px]">
+        <div className="p-3.5 sm:p-5">
+          <h1 className="hindi-headline text-xl font-bold text-[#252525] group-hover:text-[#C62828] sm:text-[28px]">
             {title}
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-[#4A4A4A] sm:text-base">{summary}</p>
@@ -73,7 +73,7 @@ export function NewsCard({ article, variant = 'grid', onSelect }: NewsCardProps)
         onClick={() => onSelect(article)}
         className="group flex cursor-pointer gap-3.5 rounded-md border border-[#E5E2DA] bg-white p-3 shadow-[0_1px_2px_rgba(37,37,37,0.04)] transition-colors hover:border-[#C62828]/40"
       >
-        <div className="h-22 w-28 shrink-0 overflow-hidden rounded bg-[#F3F1EC] sm:h-24 sm:w-32">
+        <div className="h-20 w-24 shrink-0 overflow-hidden rounded bg-[#F3F1EC] sm:h-24 sm:w-32">
           <img
             src={article.imageUrl}
             alt={title}

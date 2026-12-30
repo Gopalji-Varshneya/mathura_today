@@ -25,5 +25,6 @@ export function getYouTubeEmbedUrl(rawUrl: string): string | null {
  */
 export function isDirectVideoSource(rawUrl: string): boolean {
   if (rawUrl.startsWith('data:video/')) return true;
+  if (/\/api\/articles\/[^/]+\/video(\?.*)?$/i.test(rawUrl)) return true;
   return /\.(mp4|webm|ogg|mov|3gp)(\?.*)?$/i.test(rawUrl);
 }

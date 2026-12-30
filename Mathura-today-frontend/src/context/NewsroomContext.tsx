@@ -3,8 +3,10 @@ import {
   ApiError,
   apiRequest,
   getApiToken,
+  getCachedPublicData,
   getCachedUser,
   setApiToken,
+  setCachedPublicData,
   setCachedUser,
 } from '../services/api';
 import type {
@@ -44,14 +46,19 @@ const EMPTY_STATE: State = {
 };
 
 export function NewsroomProvider({ children }: NewsroomProviderProps) {
-  const [state, setState] = useState<State>(() => ({
-    ...EMPTY_STATE,
-    currentUser: getApiToken() ? getCachedUser() : null,
-  }));
+  const [state, setState] = useState<State>(() => {
+    const publicCache = getCachedPublicData();
+    return {
+      ...EMPTY_STATE,
+      categories: publicCache?.categories ?? [],
+      articles: publicCache?.articles ?? [],
+      currentUser: getApiToken() ? getCachedUser() : null,
+    };
+  });
   const [isAuthLoading, setIsAuthLoading] = useState(() =>
     Boolean(getApiToken()) && !getCachedUser(),
   );
-  const [isPublicLoading, setIsPublicLoading] = useState(true);
+  const [isPublicLoading, setIsPublicLoading] = useState(() => !getCachedPublicData());
 
   const upsertArticleInState = useCallback((article: NewsroomArticle) => {
     setState((prev) => {
@@ -72,6 +79,12 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
         apiRequest<{ categories: NewsCategory[] }>('/categories', {}, false),
         apiRequest<{ articles: NewsroomArticle[] }>('/articles', {}, hasToken),
       ]);
+      setCachedPublicData(
+        categoryResponse.categories,
+        hasToken
+          ? articleResponse.articles.filter((a) => a.status === 'Published')
+          : articleResponse.articles,
+      );
       setState((prev) => ({
         ...prev,
         categories: categoryResponse.categories,
@@ -91,14 +104,23 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
       requests.push(apiRequest<{ users: NewsroomUser[] }>('/users'));
     }
     const [articleResponse, notificationResponse, userResponse] = await Promise.all(requests);
-    setState((prev) => ({
-      ...prev,
-      articles: (articleResponse as { articles: NewsroomArticle[] }).articles,
-      notifications: (notificationResponse as { notifications: NewsroomNotification[] }).notifications,
-      users: userResponse
-        ? (userResponse as { users: NewsroomUser[] }).users
-        : prev.users,
-    }));
+    const nextArticles = (articleResponse as { articles: NewsroomArticle[] }).articles;
+    setState((prev) => {
+      if (prev.categories.length > 0) {
+        setCachedPublicData(
+          prev.categories,
+          nextArticles.filter((a) => a.status === 'Published'),
+        );
+      }
+      return {
+        ...prev,
+        articles: nextArticles,
+        notifications: (notificationResponse as { notifications: NewsroomNotification[] }).notifications,
+        users: userResponse
+          ? (userResponse as { users: NewsroomUser[] }).users
+          : prev.users,
+      };
+    });
   }, []);
 
   const refreshNotifications = useCallback(async () => {
@@ -127,8 +149,11 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
           currentUser: user,
         }));
         setIsAuthLoading(false);
-        setIsPublicLoading(false);
-        await refreshAuthenticatedData(user);
+        try {
+          await refreshAuthenticatedData(user);
+        } finally {
+          setIsPublicLoading(false);
+        }
       })
       .catch((error) => {
         if (error instanceof ApiError && error.status === 401) {
@@ -433,6 +458,39 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     }
   }, []);
 
+  const fetchArticleById = useCallback(async (articleId: string): Promise<NewsroomArticle | null> => {
+    try {
+      const response = await apiRequest<{ article: NewsroomArticle }>(
+        `/articles/${encodeURIComponent(articleId)}`,
+        {},
+        Boolean(getApiToken()),
+      );
+      if (response?.article) {
+        setState((prev) => ({
+          ...prev,
+          articles: prev.articles.some((a) => a.id === response.article.id)
+            ? prev.articles.map((a) =>
+                a.id === response.article.id
+                  ? {
+                      ...a,
+                      ...response.article,
+                      viewsCount: response.article.viewsCount ?? a.viewsCount,
+                      views24h: a.views24h,
+                      viewsWeek: a.viewsWeek,
+                      viewsMonth: a.viewsMonth,
+                    }
+                  : a,
+              )
+            : [response.article, ...prev.articles],
+        }));
+        return response.article;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }, []);
+
   const updateArticleShowcase = useCallback(async (
     articleId: string,
     type: 'video' | 'photo',
@@ -482,6 +540,7 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     markNotificationsRead,
     resetDemoData,
     trackArticleView,
+    fetchArticleById,
     updateArticleShowcase,
   }), [
     state,
@@ -508,6 +567,7 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     markNotificationsRead,
     resetDemoData,
     trackArticleView,
+    fetchArticleById,
     updateArticleShowcase,
   ]);
 
