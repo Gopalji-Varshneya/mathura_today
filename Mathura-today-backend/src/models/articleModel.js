@@ -280,6 +280,14 @@ async function update(id, data, client, options = {}) {
   return toArticle(result.rows[0], options);
 }
 
+async function remove(id, client) {
+  const result = await client.query(
+    'DELETE FROM articles WHERE id = $1 RETURNING id',
+    [id],
+  );
+  return result.rows[0] || null;
+}
+
 const SHOWCASE_CONFIG = {
   video: {
     showCol: 'show_in_video_bulletins',
@@ -378,6 +386,7 @@ module.exports = {
   list,
   insert,
   update,
+  remove,
   recordView,
   ensureViewsSchema,
   rebalanceShowcase,

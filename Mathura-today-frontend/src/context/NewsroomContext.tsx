@@ -541,6 +541,20 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     [runArticleAction],
   );
 
+  const deleteArticle = useCallback(async (articleId: string) => {
+    await apiRequest(`/articles/${encodeURIComponent(articleId)}`, {
+      method: 'DELETE',
+    });
+    setState((prev) => {
+      const next: State = {
+        ...prev,
+        articles: prev.articles.filter((article) => article.id !== articleId),
+      };
+      syncCaches(next);
+      return next;
+    });
+  }, []);
+
   const addCategory = useCallback(async (labelHi: string, labelEn: string) => {
     const response = await apiRequest<{ category: NewsCategory }>('/categories', {
       method: 'POST',
@@ -724,6 +738,7 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     superAdminApproveAndPublish,
     superAdminRejectArticle,
     superAdminUnpublishArticle,
+    deleteArticle,
     addCategory,
     deleteCategory,
     markNotificationsRead,
@@ -752,6 +767,7 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     superAdminApproveAndPublish,
     superAdminRejectArticle,
     superAdminUnpublishArticle,
+    deleteArticle,
     addCategory,
     deleteCategory,
     markNotificationsRead,

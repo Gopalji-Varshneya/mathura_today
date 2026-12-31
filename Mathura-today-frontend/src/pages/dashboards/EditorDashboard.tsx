@@ -159,13 +159,13 @@ export function EditorDashboard() {
     return found ? pickText(found.label) : categoryId;
   };
 
-  const openDetailedReview = (art: NewsroomArticle) => {
+  const openDetailedReview = (art: NewsroomArticle, startEditing = false) => {
     setReviewArticleId(art.id);
     setEditHeadline(art.headline);
     setEditShortDesc(art.shortDescription);
     setEditContent(art.content);
     setEditCategory(art.categoryId);
-    setIsEditingInline(false);
+    setIsEditingInline(startEditing);
     setFeedbackText(art.editorFeedback ?? '');
     setFeedbackError('');
     if ((art.additionalImagesCount ?? 0) > art.additionalImages.length || art.videoUrl === '__HAS_UPLOADED_VIDEO__') {
@@ -394,6 +394,7 @@ export function EditorDashboard() {
             )}
 
             {/* Editorial Decision & Feedback Box */}
+            {activeReviewArticle.status !== 'Published' ? (
             <div className="mt-6 border-t border-[#E5E2DA] pt-5">
               <label
                 htmlFor="editor-feedback-box"
@@ -473,6 +474,7 @@ export function EditorDashboard() {
                 </Button>
               </div>
             </div>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -742,10 +744,22 @@ export function EditorDashboard() {
                         ) : null}
                       </td>
                       <td className="px-4 py-3">
-                        <Button size="sm" variant="outline" onClick={() => setPreviewArticle(art)}>
-                          <Eye className="h-3.5 w-3.5" />
-                          {isHi ? 'देखें' : 'View'}
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                          <Button size="sm" variant="outline" onClick={() => setPreviewArticle(art)}>
+                            <Eye className="h-3.5 w-3.5" />
+                            {isHi ? 'देखें' : 'View'}
+                          </Button>
+                          {art.status === 'Published' ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openDetailedReview(art, true)}
+                            >
+                              <FilePenLine className="h-3.5 w-3.5" />
+                              {isHi ? 'संपादित करें' : 'Edit'}
+                            </Button>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   ))}

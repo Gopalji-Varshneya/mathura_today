@@ -92,6 +92,7 @@ export function SuperAdminDashboard() {
     superAdminApproveAndPublish,
     superAdminRejectArticle,
     superAdminUnpublishArticle,
+    deleteArticle,
     updateArticleShowcase,
     fetchArticleById,
     addCategory,
@@ -261,13 +262,13 @@ export function SuperAdminDashboard() {
     return found ? pickText(found.label) : categoryId;
   };
 
-  const openDetailedReview = (art: NewsroomArticle) => {
+  const openDetailedReview = (art: NewsroomArticle, startEditing = false) => {
     setReviewArticleId(art.id);
     setEditHeadline(art.headline);
     setEditShortDesc(art.shortDescription);
     setEditContent(art.content);
     setEditCategory(art.categoryId);
-    setIsEditingInline(false);
+    setIsEditingInline(startEditing);
     setFeedbackText(art.editorFeedback ?? art.rejectionReason ?? '');
     setFeedbackError('');
     if ((art.additionalImagesCount ?? 0) > art.additionalImages.length || art.videoUrl === '__HAS_UPLOADED_VIDEO__') {
@@ -1618,6 +1619,14 @@ export function SuperAdminDashboard() {
                           <Button
                             size="sm"
                             variant="outline"
+                            onClick={() => openDetailedReview(art, true)}
+                          >
+                            <FilePenLine className="h-3.5 w-3.5" />
+                            {isHi ? 'संपादित करें' : 'Edit'}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
                             onClick={() => setPreviewArticle(art)}
                           >
                             {isHi ? 'पूर्वावलोकन' : 'Preview'}
@@ -1635,6 +1644,27 @@ export function SuperAdminDashboard() {
                             }
                           >
                             {isHi ? 'अप्रकाशित करें' : 'Unpublish'}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-[#C62828] hover:bg-[#FDECEC] hover:text-[#A61B1B]"
+                            onClick={() => {
+                              const confirmed = window.confirm(
+                                isHi
+                                  ? `"${art.headline}" को हमेशा के लिए हटाना है? यह कार्रवाई वापस नहीं की जा सकती।`
+                                  : `Permanently delete "${art.headline}"? This action cannot be undone.`,
+                              );
+                              if (!confirmed) return;
+                              void runActionWithToast(
+                                () => deleteArticle(art.id),
+                                isHi
+                                  ? `"${art.headline}" हमेशा के लिए हटा दिया गया।`
+                                  : `"${art.headline}" has been permanently deleted.`,
+                              );
+                            }}
+                          >
+                            {isHi ? 'हटाएं' : 'Delete'}
                           </Button>
                         </div>
                       </td>

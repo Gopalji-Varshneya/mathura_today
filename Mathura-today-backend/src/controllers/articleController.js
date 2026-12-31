@@ -179,9 +179,6 @@ const update = asyncHandler(async (req, res) => {
         throw new AppError(400, 'Reporters can save drafts or submit articles for review.', 'INVALID_ARTICLE_STATUS');
       }
     } else if (req.user.role === 'editor' || req.user.role === 'super_admin') {
-      if (req.user.role === 'editor' && existing.status === 'Published') {
-        throw new AppError(403, 'Published articles cannot be edited here.', 'ARTICLE_EDIT_FORBIDDEN');
-      }
       if (existing.status === 'Draft' && existing.author_id !== req.user.id) {
         throw new AppError(403, 'Private drafts can only be edited by their author.', 'ARTICLE_EDIT_FORBIDDEN');
       }
@@ -270,6 +267,16 @@ const update = asyncHandler(async (req, res) => {
     return updated;
   });
   res.json({ article });
+});
+
+const remove = asyncHandler(async (req, res) => {
+  const deleted = await withTransaction(async (client) => {
+    const existing = await articleModel.findById(req.params.id, client);
+    if (!existing) throw new AppError(404, 'Article not found.', 'ARTICLE_NOT_FOUND');
+    return articleModel.remove(existing.id, client);
+  });
+  if (!deleted) throw new AppError(404, 'Article not found.', 'ARTICLE_NOT_FOUND');
+  res.status(204).end();
 });
 
 const action = asyncHandler(async (req, res) => {
@@ -390,4 +397,4 @@ const updateShowcase = asyncHandler(async (req, res) => {
   res.json({ articles });
 });
 
-module.exports = { list, getById, getFeaturedImage, getVideo, trackView, create, update, action, updateShowcase };
+module.exports = { list, getById, getFeaturedImage, getVideo, trackView, create, update, remove, action, updateShowcase };
