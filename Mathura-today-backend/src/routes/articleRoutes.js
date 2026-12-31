@@ -17,6 +17,8 @@ router.get('/', (req, res, next) => {
   return authenticate(req, res, next);
 }, articleController.list);
 
+router.get('/archive', authenticate, authorize('super_admin'), articleController.list);
+
 router.get('/:id/image', validateUuid('id'), articleController.getFeaturedImage);
 router.get('/:id/video', validateUuid('id'), articleController.getVideo);
 router.get('/:id', validateUuid('id'), (req, res, next) => {
@@ -29,6 +31,7 @@ router.post('/:id/view', validateUuid('id'), articleController.trackView);
 router.post('/', authenticate, authorize('reporter', 'editor', 'super_admin'), validate(articleSchema), articleController.create);
 router.patch('/:id', authenticate, authorize('reporter', 'editor', 'super_admin'), validateUuid('id'), validate(articlePatchSchema), articleController.update);
 router.delete('/:id', authenticate, authorize('super_admin'), validateUuid('id'), articleController.remove);
+router.post('/:id/restore', authenticate, authorize('super_admin'), validateUuid('id'), articleController.restore);
 router.post('/:id/actions', authenticate, authorize('editor', 'super_admin'), validateUuid('id'), validate(articleActionSchema), articleController.action);
 router.patch('/:id/showcase', authenticate, authorize('super_admin'), validateUuid('id'), validate(showcaseUpdateSchema), articleController.updateShowcase);
 

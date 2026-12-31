@@ -18,6 +18,7 @@ function makeSlug(headline) {
 }
 
 function articleVisibility(article, user) {
+  if (article.archived_at && user?.role !== 'super_admin') return false;
   if (article.status === 'Published' || user?.role === 'super_admin') return true;
   if (!user) return false;
   if (user.role === 'reporter') return article.author_id === user.id;
@@ -39,6 +40,7 @@ const list = asyncHandler(async (req, res) => {
   const requestedOffset = Number.parseInt(req.query.offset, 10);
   const articles = await articleModel.list({
     user: req.user || null,
+    archived: req.path === '/archive',
     status: req.query.status,
     categoryId: req.query.categoryId,
     city: req.query.city,
@@ -55,7 +57,7 @@ const list = asyncHandler(async (req, res) => {
 const getFeaturedImage = asyncHandler(async (req, res) => {
   const row = await articleModel.findById(req.params.id);
   const hasSignedAccess =
-    row?.status === 'Published' ||
+    (row?.status === 'Published' && !row.archived_at) ||
     verifyMediaAccess('article_image', req.params.id, req.query.exp, req.query.sig);
   if (!row || !hasSignedAccess || !row.featured_image) {
     throw new AppError(404, 'Image not found.', 'IMAGE_NOT_FOUND');
@@ -74,7 +76,7 @@ const getFeaturedImage = asyncHandler(async (req, res) => {
 const getVideo = asyncHandler(async (req, res) => {
   const row = await articleModel.findById(req.params.id);
   const hasSignedAccess =
-    row?.status === 'Published' ||
+    (row?.status === 'Published' && !row.archived_at) ||
     verifyMediaAccess('article_video', req.params.id, req.query.exp, req.query.sig);
   if (!row || !hasSignedAccess || !row.video_url) {
     throw new AppError(404, 'Video not found.', 'VIDEO_NOT_FOUND');
@@ -270,13 +272,27 @@ const update = asyncHandler(async (req, res) => {
 });
 
 const remove = asyncHandler(async (req, res) => {
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  if (!reason) throw new AppError(400, 'A deletion reason is required.', 'ARCHIVE_REASON_REQUIRED');
+  if (reason.length > 1000) throw new AppError(400, 'Deletion reason is too long.', 'ARCHIVE_REASON_TOO_LONG');
   const deleted = await withTransaction(async (client) => {
     const existing = await articleModel.findById(req.params.id, client);
     if (!existing) throw new AppError(404, 'Article not found.', 'ARTICLE_NOT_FOUND');
-    return articleModel.remove(existing.id, client);
+    return articleModel.remove(existing.id, reason, req.user, client);
   });
   if (!deleted) throw new AppError(404, 'Article not found.', 'ARTICLE_NOT_FOUND');
   res.status(204).end();
+});
+
+const restore = asyncHandler(async (req, res) => {
+  const article = await withTransaction(async (client) => {
+    const existing = await articleModel.findById(req.params.id, client);
+    if (!existing) throw new AppError(404, 'Article not found.', 'ARTICLE_NOT_FOUND');
+    const restored = await articleModel.restore(existing.id, client);
+    if (!restored) throw new AppError(400, 'Article is not archived.', 'ARTICLE_NOT_ARCHIVED');
+    return articleModel.findById(existing.id, client);
+  });
+  res.json({ article: articleModel.toArticle(article, { mediaBaseUrl: getMediaBaseUrl(req) }) });
 });
 
 const action = asyncHandler(async (req, res) => {
@@ -397,4 +413,4 @@ const updateShowcase = asyncHandler(async (req, res) => {
   res.json({ articles });
 });
 
-module.exports = { list, getById, getFeaturedImage, getVideo, trackView, create, update, remove, action, updateShowcase };
+module.exports = { list, getById, getFeaturedImage, getVideo, trackView, create, update, remove, restore, action, updateShowcase };

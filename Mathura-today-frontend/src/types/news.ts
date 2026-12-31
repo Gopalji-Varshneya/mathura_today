@@ -167,6 +167,9 @@ export interface NewsroomArticle {
   updatedAt: string;
   submittedAt?: string;
   publishedAt?: string;
+  archivedAt?: string;
+  archivedReason?: string;
+  archivedByName?: string;
 }
 
 export interface NewsroomNotification {

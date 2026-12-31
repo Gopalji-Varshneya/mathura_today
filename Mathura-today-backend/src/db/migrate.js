@@ -9,12 +9,17 @@ async function migrate() {
     throw new Error('Set DATABASE_URL in .env before running database migrations.');
   }
 
-  const migrationPath = path.join(__dirname, '..', '..', 'prisma', 'migrations', '0001_initial.sql');
-  const migration = await fs.readFile(migrationPath, 'utf8');
+  const migrationsPath = path.join(__dirname, '..', '..', 'prisma', 'migrations');
+  const migrationFiles = (await fs.readdir(migrationsPath))
+    .filter((file) => file.endsWith('.sql'))
+    .sort();
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query(migration);
+    for (const file of migrationFiles) {
+      const migration = await fs.readFile(path.join(migrationsPath, file), 'utf8');
+      await client.query(migration);
+    }
     await client.query('COMMIT');
     console.log('PostgreSQL schema is up to date.');
   } catch (error) {

@@ -11,6 +11,10 @@ function ensureViewsSchema() {
       await query('ALTER TABLE articles ADD COLUMN IF NOT EXISTS video_bulletin_order INTEGER');
       await query('ALTER TABLE articles ADD COLUMN IF NOT EXISTS show_in_photo_gallery BOOLEAN NOT NULL DEFAULT TRUE');
       await query('ALTER TABLE articles ADD COLUMN IF NOT EXISTS photo_gallery_order INTEGER');
+      await query('ALTER TABLE articles ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ');
+      await query('ALTER TABLE articles ADD COLUMN IF NOT EXISTS archived_reason TEXT');
+      await query('ALTER TABLE articles ADD COLUMN IF NOT EXISTS archived_by_id UUID REFERENCES users(id) ON DELETE SET NULL');
+      await query('ALTER TABLE articles ADD COLUMN IF NOT EXISTS archived_by_name TEXT');
       await query(`
         CREATE TABLE IF NOT EXISTS article_views (
           id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -39,7 +43,7 @@ function toArticle(row, options = {}) {
     (featuredImage === '__STREAM_IMAGE__' ||
       (typeof featuredImage === 'string' && featuredImage.startsWith('data:image/')))
   ) {
-    featuredImage = row.status === 'Published'
+    featuredImage = row.status === 'Published' && !row.archived_at
       ? `${mediaBaseUrl}/api/articles/${row.id}/image`
       : buildSignedMediaUrl(mediaBaseUrl, `/api/articles/${row.id}/image`, 'article_image', row.id) || '';
   }
@@ -50,7 +54,7 @@ function toArticle(row, options = {}) {
       videoUrl === '__HAS_UPLOADED_VIDEO__' ||
       (typeof videoUrl === 'string' && videoUrl.startsWith('data:video/')))
   ) {
-    videoUrl = row.status === 'Published'
+    videoUrl = row.status === 'Published' && !row.archived_at
       ? `${mediaBaseUrl}/api/articles/${row.id}/video`
       : buildSignedMediaUrl(mediaBaseUrl, `/api/articles/${row.id}/video`, 'article_video', row.id) || '__HAS_UPLOADED_VIDEO__';
   }
@@ -94,6 +98,9 @@ function toArticle(row, options = {}) {
     updatedAt: row.updated_at.toISOString(),
     ...(row.submitted_at ? { submittedAt: row.submitted_at.toISOString() } : {}),
     ...(row.published_at ? { publishedAt: row.published_at.toISOString() } : {}),
+    ...(row.archived_at ? { archivedAt: row.archived_at.toISOString() } : {}),
+    ...(row.archived_reason ? { archivedReason: row.archived_reason } : {}),
+    ...(row.archived_by_name ? { archivedByName: row.archived_by_name } : {}),
   };
 }
 
@@ -103,7 +110,7 @@ async function findById(id, client = { query }) {
   return result.rows[0] || null;
 }
 
-async function list({ user, status, categoryId, city, search, sort, period, mediaBaseUrl = '', limit = 100, offset = 0 }) {
+async function list({ user, status, categoryId, city, search, sort, period, archived = false, mediaBaseUrl = '', limit = 100, offset = 0 }) {
   await ensureViewsSchema();
   const values = [];
   const conditions = [];
@@ -116,6 +123,7 @@ async function list({ user, status, categoryId, city, search, sort, period, medi
     values.push(user.id);
     conditions.push(`(a.status <> 'Draft' OR a.author_id = $${values.length})`);
   }
+  conditions.push(archived ? 'a.archived_at IS NOT NULL' : 'a.archived_at IS NULL');
   if (!conditions.length) conditions.push('TRUE');
   if (status) {
     values.push(status);
@@ -170,6 +178,7 @@ async function list({ user, status, categoryId, city, search, sort, period, medi
        a.views_count, a.show_in_video_bulletins, a.video_bulletin_order,
        a.show_in_photo_gallery, a.photo_gallery_order,
        a.created_at, a.updated_at, a.submitted_at, a.published_at,
+       a.archived_at, a.archived_reason, a.archived_by_name,
        COALESCE(v.views_24h, 0)::int AS views_24h,
        COALESCE(v.views_week, 0)::int AS views_week,
        COALESCE(v.views_month, 0)::int AS views_month
@@ -197,7 +206,7 @@ async function recordView(id) {
     const articleRes = await client.query(
       `UPDATE articles
        SET views_count = views_count + 1
-       WHERE id = $1 AND status = 'Published'
+       WHERE id = $1 AND status = 'Published' AND archived_at IS NULL
        RETURNING views_count`,
       [id],
     );
@@ -280,9 +289,23 @@ async function update(id, data, client, options = {}) {
   return toArticle(result.rows[0], options);
 }
 
-async function remove(id, client) {
+async function remove(id, reason, user, client) {
   const result = await client.query(
-    'DELETE FROM articles WHERE id = $1 RETURNING id',
+    `UPDATE articles
+     SET archived_at = NOW(), archived_reason = $2, archived_by_id = $3, archived_by_name = $4, updated_at = NOW()
+     WHERE id = $1 AND archived_at IS NULL
+     RETURNING id`,
+    [id, reason, user.id, user.fullName],
+  );
+  return result.rows[0] || null;
+}
+
+async function restore(id, client) {
+  const result = await client.query(
+    `UPDATE articles
+     SET archived_at = NULL, archived_reason = NULL, archived_by_id = NULL, archived_by_name = NULL, updated_at = NOW()
+     WHERE id = $1 AND archived_at IS NOT NULL
+     RETURNING id`,
     [id],
   );
   return result.rows[0] || null;
@@ -387,6 +410,7 @@ module.exports = {
   insert,
   update,
   remove,
+  restore,
   recordView,
   ensureViewsSchema,
   rebalanceShowcase,

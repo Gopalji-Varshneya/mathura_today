@@ -77,7 +77,9 @@ export interface NewsroomContextValue {
   superAdminApproveAndPublish: (articleId: string) => Promise<void>;
   superAdminRejectArticle: (articleId: string, reason: string) => Promise<void>;
   superAdminUnpublishArticle: (articleId: string) => Promise<void>;
-  deleteArticle: (articleId: string) => Promise<void>;
+  deleteArticle: (articleId: string, reason: string) => Promise<void>;
+  fetchArchivedArticles: () => Promise<NewsroomArticle[]>;
+  restoreArticle: (articleId: string) => Promise<void>;
   addCategory: (labelHi: string, labelEn: string) => Promise<void>;
   deleteCategory: (categoryId: string) => Promise<void>;
   markNotificationsRead: (role: UserRole) => void;

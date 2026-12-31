@@ -541,9 +541,10 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     [runArticleAction],
   );
 
-  const deleteArticle = useCallback(async (articleId: string) => {
+  const deleteArticle = useCallback(async (articleId: string, reason: string) => {
     await apiRequest(`/articles/${encodeURIComponent(articleId)}`, {
       method: 'DELETE',
+      body: JSON.stringify({ reason }),
     });
     setState((prev) => {
       const next: State = {
@@ -554,6 +555,19 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
       return next;
     });
   }, []);
+
+  const fetchArchivedArticles = useCallback(async () => {
+    const response = await apiRequest<{ articles: NewsroomArticle[] }>('/articles/archive');
+    return response.articles;
+  }, []);
+
+  const restoreArticle = useCallback(async (articleId: string) => {
+    const response = await apiRequest<{ article: NewsroomArticle }>(
+      `/articles/${encodeURIComponent(articleId)}/restore`,
+      { method: 'POST' },
+    );
+    upsertArticleInState(response.article);
+  }, [upsertArticleInState]);
 
   const addCategory = useCallback(async (labelHi: string, labelEn: string) => {
     const response = await apiRequest<{ category: NewsCategory }>('/categories', {
@@ -739,6 +753,8 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     superAdminRejectArticle,
     superAdminUnpublishArticle,
     deleteArticle,
+    fetchArchivedArticles,
+    restoreArticle,
     addCategory,
     deleteCategory,
     markNotificationsRead,
@@ -768,6 +784,8 @@ export function NewsroomProvider({ children }: NewsroomProviderProps) {
     superAdminRejectArticle,
     superAdminUnpublishArticle,
     deleteArticle,
+    fetchArchivedArticles,
+    restoreArticle,
     addCategory,
     deleteCategory,
     markNotificationsRead,

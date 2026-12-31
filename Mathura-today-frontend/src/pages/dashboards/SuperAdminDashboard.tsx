@@ -26,7 +26,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArticlePreviewModal } from '../../components/dashboard/ArticlePreviewModal';
 import { StatsGrid, type StatItem } from '../../components/dashboard/StatsGrid';
@@ -50,6 +50,7 @@ type AdminTab =
   | 'submissions'
   | 'approvals'
   | 'published'
+  | 'archive'
   | 'video-bulletins'
   | 'photo-gallery'
   | 'editors'
@@ -61,6 +62,7 @@ const VALID_ADMIN_TABS: AdminTab[] = [
   'submissions',
   'approvals',
   'published',
+  'archive',
   'video-bulletins',
   'photo-gallery',
   'editors',
@@ -93,6 +95,8 @@ export function SuperAdminDashboard() {
     superAdminRejectArticle,
     superAdminUnpublishArticle,
     deleteArticle,
+    fetchArchivedArticles,
+    restoreArticle,
     updateArticleShowcase,
     fetchArticleById,
     addCategory,
@@ -108,6 +112,7 @@ export function SuperAdminDashboard() {
   const [staffFilter, setStaffFilter] = useState<StaffStatusFilter>('all');
   const [staffSearchQuery, setStaffSearchQuery] = useState('');
   const [articleSearchQuery, setArticleSearchQuery] = useState('');
+  const [archivedArticles, setArchivedArticles] = useState<NewsroomArticle[]>([]);
   const [previewArticle, setPreviewArticle] = useState<NewsroomArticle | null>(null);
   const [reviewArticleId, setReviewArticleId] = useState<string | null>(null);
   const [isEditingInline, setIsEditingInline] = useState(false);
@@ -152,6 +157,37 @@ export function SuperAdminDashboard() {
       );
     }
   };
+
+  const handleDeleteArticle = (art: NewsroomArticle) => {
+    const confirmed = window.confirm(
+      isHi
+        ? `"${art.headline}" को Archive में भेजना है?`
+        : `Move "${art.headline}" to Archive?`,
+    );
+    if (!confirmed) return;
+    const reason = window.prompt(
+      isHi
+        ? 'इस लेख को Archive में भेजने का कारण लिखें:'
+        : 'Enter the reason for archiving this article:',
+    )?.trim();
+    if (!reason) {
+      setActionError(isHi ? 'Archive कारण अनिवार्य है।' : 'An archive reason is required.');
+      return;
+    }
+    void runActionWithToast(
+      () => deleteArticle(art.id, reason),
+      isHi
+        ? `"${art.headline}" Archive में भेज दिया गया।`
+        : `"${art.headline}" has been moved to Archive.`,
+    );
+  };
+
+  useEffect(() => {
+    if (activeTab !== 'archive') return;
+    void fetchArchivedArticles()
+      .then(setArchivedArticles)
+      .catch((error) => setActionError(error instanceof Error ? error.message : 'Failed to load archive.'));
+  }, [activeTab, fetchArchivedArticles]);
 
   const pendingRegistrations = users.filter(
     (u) => u.status === 'pending' && (u.role === 'editor' || u.role === 'reporter'),
@@ -202,6 +238,7 @@ export function SuperAdminDashboard() {
       badgeCount: approvalQueue.length,
     },
     { id: 'published', label: isHi ? 'प्रकाशित लेख' : 'Published Articles', icon: <FileCheck2 className="h-4 w-4" /> },
+    { id: 'archive', label: isHi ? 'आर्काइव' : 'Archive', icon: <Trash2 className="h-4 w-4" /> },
     {
       id: 'video-bulletins',
       label: isHi ? 'वीडियो बुलेटिन' : 'Video Bulletins',
@@ -1104,10 +1141,18 @@ export function SuperAdminDashboard() {
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {isHi ? 'स्वीकृत कर प्रकाशित करें' : 'Approve & Publish'}
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-[#C62828] hover:bg-[#FDECEC] hover:text-[#A61B1B]"
+                    onClick={() => handleDeleteArticle(activeReviewArticle)}
+                  >
+                    {isHi ? 'हटाएं' : 'Delete'}
+                  </Button>
                 </div>
               </div>
             ) : (
-              <div className="mt-6 flex justify-end border-t border-[#E5E2DA] pt-4">
+              <div className="mt-6 flex justify-end gap-2 border-t border-[#E5E2DA] pt-4">
                 <Button
                   size="sm"
                   variant="ghost"
@@ -1121,6 +1166,14 @@ export function SuperAdminDashboard() {
                   }}
                 >
                   {isHi ? 'अप्रकाशित करें' : 'Unpublish'}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-[#C62828] hover:bg-[#FDECEC] hover:text-[#A61B1B]"
+                  onClick={() => handleDeleteArticle(activeReviewArticle)}
+                >
+                  {isHi ? 'हटाएं' : 'Delete'}
                 </Button>
               </div>
             )}
@@ -1185,6 +1238,14 @@ export function SuperAdminDashboard() {
                         >
                           <Eye className="h-3.5 w-3.5" />
                           {isHi ? 'पूर्वावलोकन' : 'Preview'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-[#C62828] hover:bg-[#FDECEC] hover:text-[#A61B1B]"
+                          onClick={() => handleDeleteArticle(art)}
+                        >
+                          {isHi ? 'हटाएं' : 'Delete'}
                         </Button>
                         <Button
                           size="sm"
@@ -1372,6 +1433,14 @@ export function SuperAdminDashboard() {
                             <FilePenLine className="h-3.5 w-3.5" />
                             {isHi ? 'समीक्षा / संपादन' : 'Review / Edit'}
                           </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-[#C62828] hover:bg-[#FDECEC] hover:text-[#A61B1B]"
+                            onClick={() => handleDeleteArticle(art)}
+                          >
+                            {isHi ? 'हटाएं' : 'Delete'}
+                          </Button>
                           {art.status !== 'Published' ? (
                             <Button
                               size="sm"
@@ -1517,6 +1586,14 @@ export function SuperAdminDashboard() {
                       </Button>
                       <Button
                         size="sm"
+                        variant="ghost"
+                        className="text-[#C62828] hover:bg-[#FDECEC] hover:text-[#A61B1B]"
+                        onClick={() => handleDeleteArticle(art)}
+                      >
+                        {isHi ? 'हटाएं' : 'Delete'}
+                      </Button>
+                      <Button
+                        size="sm"
                         variant="primary"
                         onClick={() =>
                           void runActionWithToast(
@@ -1649,20 +1726,7 @@ export function SuperAdminDashboard() {
                             size="sm"
                             variant="ghost"
                             className="text-[#C62828] hover:bg-[#FDECEC] hover:text-[#A61B1B]"
-                            onClick={() => {
-                              const confirmed = window.confirm(
-                                isHi
-                                  ? `"${art.headline}" को हमेशा के लिए हटाना है? यह कार्रवाई वापस नहीं की जा सकती।`
-                                  : `Permanently delete "${art.headline}"? This action cannot be undone.`,
-                              );
-                              if (!confirmed) return;
-                              void runActionWithToast(
-                                () => deleteArticle(art.id),
-                                isHi
-                                  ? `"${art.headline}" हमेशा के लिए हटा दिया गया।`
-                                  : `"${art.headline}" has been permanently deleted.`,
-                              );
-                            }}
+                            onClick={() => handleDeleteArticle(art)}
                           >
                             {isHi ? 'हटाएं' : 'Delete'}
                           </Button>
@@ -1674,6 +1738,77 @@ export function SuperAdminDashboard() {
               </tbody>
             </table>
           </div>
+        </div>
+      ) : null}
+
+      {/* ARCHIVE */}
+      {!showWorkspaceSkeleton && !activeReviewArticle && activeTab === 'archive' ? (
+        <div className="space-y-4">
+          <h2 className="hindi-headline text-xl font-bold text-[#252525]">
+            {isHi ? 'लेख आर्काइव' : 'Article Archive'}
+          </h2>
+          {archivedArticles.length === 0 ? (
+            <div className="rounded-md border border-[#E5E2DA] bg-white p-10 text-center text-sm text-[#6B6B6B]">
+              {isHi ? 'आर्काइव में कोई लेख नहीं है।' : 'No archived articles.'}
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-md border border-[#E5E2DA] bg-white">
+              <table className="w-full min-w-[940px] border-collapse text-left text-xs">
+                <thead className="border-b border-[#E5E2DA] bg-[#FAFAF8]">
+                  <tr>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'शीर्षक' : 'Headline'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'रिपोर्टर' : 'Reporter'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'अपलोड तिथि' : 'Upload Date'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'आर्काइव तिथि' : 'Archive Date'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'कारण' : 'Reason'}</th>
+                    <th className="px-4 py-3 font-bold">{isHi ? 'कार्रवाई' : 'Actions'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E5E2DA]">
+                  {archivedArticles.map((art) => (
+                    <tr key={art.id}>
+                      <td className="px-4 py-3 font-semibold text-[#252525]">{art.headline}</td>
+                      <td className="px-4 py-3">{art.authorName}</td>
+                      <td className="px-4 py-3 font-[Inter,sans-serif]">{art.submittedAt ?? art.createdAt}</td>
+                      <td className="px-4 py-3 font-[Inter,sans-serif]">{art.archivedAt}</td>
+                      <td className="max-w-[260px] px-4 py-3">{art.archivedReason}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-2">
+                          <Button size="sm" variant="outline" onClick={() => setPreviewArticle(art)}>
+                            <Eye className="h-3.5 w-3.5" />
+                            {isHi ? 'पूर्वावलोकन' : 'Preview'}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            onClick={() => {
+                              const confirmed = window.confirm(
+                                isHi
+                                  ? `"${art.headline}" को आर्काइव से वापस लाना है?`
+                                  : `Restore "${art.headline}" from Archive?`,
+                              );
+                              if (!confirmed) return;
+                              void runActionWithToast(
+                                async () => {
+                                  await restoreArticle(art.id);
+                                  setArchivedArticles((current) => current.filter((item) => item.id !== art.id));
+                                },
+                                isHi
+                                  ? `"${art.headline}" आर्काइव से वापस ला दिया गया।`
+                                  : `"${art.headline}" has been restored.`,
+                              );
+                            }}
+                          >
+                            {isHi ? 'वापस लाएं' : 'Restore'}
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       ) : null}
 
